@@ -105,6 +105,14 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
         <input type="email" id="gateEmail" required placeholder="you@example.com" autocomplete="email" style="flex:1;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
         <button class="btn primary" id="gateGo">Send link</button>
       </form>
+      <details style="margin-top:14px"><summary class="note" style="cursor:pointer">Sign in with a password instead</summary>
+        <form id="pwForm" style="display:grid;gap:8px;margin-top:8px">
+          <input type="email" id="pwEmail" required placeholder="you@example.com" autocomplete="username" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+          <input type="password" id="pwPass" required placeholder="Password" autocomplete="current-password" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+          <button class="btn primary" id="pwGo">Sign in</button>
+        </form>
+        <p class="note">No password yet? Sign in with an email link once, then use <b>Set password</b> at the top of the tracker.</p>
+      </details>
     </div>
     <p class="note" id="gateMsg"></p>
   </div>
@@ -121,6 +129,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
     <button class="btn" id="btnImport">Import results</button>
     <button class="btn" id="btnExport">Export CSV</button>
     <button class="btn" id="btnReset">Reset to zero</button>
+    <button class="btn" id="btnPw">Set password</button>
     <button class="btn" id="btnOut" title="Sign out">Sign out</button>
   </div>
 </header>
@@ -576,6 +585,15 @@ $('#gateForm').addEventListener('submit',async e=>{ e.preventDefault(); const em
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   $('#gateGo').disabled=false;
   $('#gateMsg').textContent=error?'Could not send the link: '+error.message:`Check ${email} for a sign-in link. You can close this tab.`; });
+$('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); $('#pwGo').disabled=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$('#pwEmail').value.trim(),password:$('#pwPass').value});
+  $('#pwGo').disabled=false; $('#pwPass').value='';
+  if(error){ $('#gateMsg').textContent='Could not sign in: '+error.message; return; }
+  // onAuthStateChange(SIGNED_IN) opens the tracker
+  });
+$('#btnPw').onclick=async()=>{ const pw=prompt('Choose a password for signing in to this tracker (at least 8 characters):'); if(!pw) return;
+  if(pw.length<8){ alert('Use at least 8 characters.'); return; }
+  const {error}=await sb.auth.updateUser({password:pw}); alert(error?'Could not set password: '+error.message:'Password set. Next time you can sign in with your email and this password.'); };
 $('#btnOut').onclick=async()=>{ await sb.auth.signOut(); showGate('Signed out.'); };
 async function boot(){
   render();
