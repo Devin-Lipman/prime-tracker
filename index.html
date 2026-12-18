@@ -567,7 +567,8 @@ function showGate(msg){ signedIn=false; $('#gate').style.display=''; $('#home').
 async function enter(session){
   const email=session.user.email; $('#who').textContent=email;
   const {data:ok,error}=await sb.rpc('prime_has_access');
-  if(error||!ok){ await sb.auth.signOut(); showGate(`${email} doesn't have access to this tracker. Ask Devin to add it.`); return; }
+  // Stay signed in when not approved yet, so once the email is added a reload is enough (no new sign-in email needed).
+  if(error||!ok){ showGate(`${email} doesn't have access to this tracker yet. Ask Devin to add it, then reload this page.`); return; }
   signedIn=true; $('#gate').style.display='none'; route(); if(!location.hash) $('#home').style.display='';
   try{ await pull(); }catch(err){ alert('Could not load data: '+err.message); }
 }
