@@ -5,23 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prime Scorecard Tracker</title>
 <style>
-.viz-root{
+:root,.viz-root{
   color-scheme: light;
   --surface-0:#f6f7f9; --surface-1:#ffffff; --border:#e3e5e8;
   --text-primary:#191919; --text-secondary:#666666; --text-muted:#8a8f98;
   --accent:#2370cd;
   --lvl-1:#b6d5f8; --lvl-2:#84b9f3; --lvl-3:#519ced; --lvl-4:#2370cd; --lvl-5:#1757ac; --lvl-p:#0e3d7e;
   --track:#eceef1; --good:#0aac23; --critical:#dc3c3d;
-}
-@media (prefers-color-scheme: dark){
-  :root:where(:not([data-theme="light"])) .viz-root{
-    color-scheme: dark;
-    --surface-0:#111213; --surface-1:#191919; --border:#2c2e31;
-    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-muted:#7b7f86;
-    --accent:#338ced;
-    --lvl-1:#0f4a96; --lvl-2:#1757ac; --lvl-3:#2370cd; --lvl-4:#338ced; --lvl-5:#6aabf1; --lvl-p:#9dc8f7;
-    --track:#2a2c2f;
-  }
 }
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -69,15 +59,59 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .note{font-size:12px;color:var(--text-secondary)}
 .note li{margin:3px 0}
 textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;font:12px ui-monospace,monospace;padding:8px}
+
+/* ===== Agent scorecard (mirrors the corporate Prime scorecard layout) ===== */
+.sc{--sc-navy:#0a4f9e;--sc-ink:#191919;--sc-line:#1a1a1a;--sc-zebra:#ececec;background:#fff;color:var(--sc-ink);border-radius:12px;padding:22px 28px 28px;color-scheme:light}
+.sc-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sc h1.sc-name{font:700 40px/1.1 Arial,Helvetica,sans-serif;color:var(--sc-navy);margin:10px 0 16px 14px}
+.sc h2.sc-h{font:400 26px/1.2 Arial,Helvetica,sans-serif;color:var(--sc-navy);margin:30px 0 12px}
+.sc table{border-collapse:collapse;font:14px Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;width:auto}
+.sc th,.sc td{white-space:nowrap;padding:3px 10px;border:1px solid #b9b9b9;text-align:center;cursor:default}
+.sc thead th{background:var(--sc-navy);color:#fff;font-weight:400;font-size:14px;padding:6px 12px;border-color:#fff}
+.sc .boxed{border:2px solid var(--sc-line)}
+.sc .lvlrow td{padding:5px 12px}
+.sc .group th{background:#fff;color:var(--sc-ink);border:1px solid var(--sc-line);font-size:13px}
+.sc .group th.blank{border:none;border-right:1px solid var(--sc-line)}
+.sc tbody tr:nth-child(even) td:not(.kpi){background:var(--sc-zebra)}
+.sc td.kpi{text-align:left;color:#fff;padding:3px 8px;border-color:#fff;min-width:190px}
+.sc td.kpi.nb{background:#3a9ff0}.sc td.kpi.nb.big{background:#0f6fd1}
+.sc td.kpi.lr{background:#e2142d}.sc td.kpi.staff{background:#a3121f}
+.sc .total td{background:var(--sc-navy)!important;color:#fff;border-color:var(--sc-navy)}
+.sc .total td:first-child{text-align:left}
+.sc .bad{color:#e2142d}.sc .full{color:#0a4f9e}
+.sc .na{color:#8a8f98}
+.sc .foot{font:12px Arial,Helvetica,sans-serif;color:#555;margin-top:10px;max-width:980px}
+.sc .scroll{overflow-x:auto}
 </style>
 </head>
 <body>
 <div class="viz-root">
-<div class="wrap">
+<div class="wrap" id="gate" style="display:none">
+  <div class="card" style="max-width:440px;margin:12vh auto 0">
+    <h1 style="margin-bottom:6px">Prime Scorecard Tracker</h1>
+    <div id="gateIn">
+      <p class="note">Sign in with your email. We'll send you a sign-in link.</p>
+      <form id="gateForm" style="display:flex;gap:8px">
+        <input type="email" id="gateEmail" required placeholder="you@example.com" autocomplete="email" style="flex:1;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+        <button class="btn primary" id="gateGo">Send link</button>
+      </form>
+      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px"><p class="note" style="margin:0"><b>Or sign in with a password</b></p>
+        <form id="pwForm" style="display:grid;gap:8px;margin-top:8px">
+          <input type="email" id="pwEmail" required placeholder="you@example.com" autocomplete="username" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+          <input type="password" id="pwPass" required placeholder="Password" autocomplete="current-password" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+          <button class="btn primary" id="pwGo">Sign in</button>
+        </form>
+        <p class="note">No password yet? Sign in with an email link once, then use <b>Set password</b> at the top of the tracker.</p>
+      </div>
+    </div>
+    <p class="note" id="gateMsg"></p>
+  </div>
+</div>
+<div class="wrap" id="home" style="display:none">
 <header>
   <div>
     <h1>Prime Scorecard Tracker</h1>
-    <div class="sub">2027 Prime Agency Program · Showing <b id="monthLbl"></b> year-to-date · Last updated <span id="asof"></span></div>
+    <div class="sub">2027 Prime Agency Program · Showing <b id="monthLbl"></b> year-to-date · Last updated <span id="asof"></span> · Signed in as <span id="who"></span></div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <select id="month" aria-label="Reporting month"></select>
@@ -85,12 +119,14 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
     <button class="btn" id="btnImport">Import results</button>
     <button class="btn" id="btnExport">Export CSV</button>
     <button class="btn" id="btnReset">Reset to zero</button>
+    <button class="btn" id="btnPw">Set password</button>
+    <button class="btn" id="btnOut" title="Sign out">Sign out</button>
   </div>
 </header>
 
 <div class="card" id="empty" style="display:none">
   <h2>Load your agency roster to begin</h2>
-  <p class="note">This page doesn't store any agency data. Click <b>Load roster</b> and choose your roster CSV. It's saved only in this browser on this device, and nothing is uploaded anywhere.</p>
+  <p class="note">Click <b>Load roster</b> and choose your roster CSV. It's saved to the tracker's private database, so everyone with access sees the same agencies and results.</p>
   <button class="btn primary" onclick="document.getElementById('ros').showModal()">Load roster</button>
 </div>
 <div class="tiles" id="tiles"></div>
@@ -118,7 +154,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
     <input type="search" id="q" placeholder="Search agent or agency #">
     <select id="fBand"><option value="">All PIF bands</option></select>
     <select id="fLvl"><option value="">All levels</option></select>
-    <span class="note">Click a row to enter that agency's YTD results for the selected month.</span>
+    <span class="note">Click a row to open that agent's scorecard.</span>
   </div>
   <div style="overflow-x:auto">
   <table>
@@ -156,11 +192,32 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
       <li><b>New agencies:</b> Loss Ratio KPI doesn't apply until 13 months after full-time appointment, so they're scored out of 9. Agencies that had 9 possible points in 2026 start with it turned off — turn it on in their entry form once they reach 13 months.</li>
       <li><b>Levels:</b> Prime 70%+ · ★★★★★ 55% · ★★★★ 40% · ★★★ 25% · ★★ 10% · ★ below 10%.</li>
       <li>Official results post on the portal by the end of the following month. Use eFolio / the Loss Ratio Score tracker to enter interim numbers; the official scorecard wins if they differ.</li>
-      <li><b>Privacy:</b> this page contains no agency data. Your roster and results are saved only in this browser. Export a CSV to back them up or move them to another device.</li>
+      <li><b>Privacy:</b> the page's code has no agency data in it. The roster and results live in a private database that only approved sign-in emails can read or change.</li>
     </ul>
   </div>
 </div>
 </div>
+
+<div class="wrap" id="scView" style="display:none">
+  <div class="sc">
+    <div class="sc-nav">
+      <button class="btn" id="scBack">&larr; All agencies</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="scAgent" aria-label="Agent"></select>
+        <select id="scMonth" aria-label="Report month"></select>
+        <button class="btn" id="scPrev" aria-label="Previous agent">&lsaquo;</button>
+        <button class="btn" id="scNext" aria-label="Next agent">&rsaquo;</button>
+        <button class="btn primary" id="scEdit">Edit results</button>
+      </div>
+    </div>
+    <h1 class="sc-name" id="scName"></h1>
+    <div class="scroll"><table class="boxed" id="scHead"></table></div>
+    <h2 class="sc-h">Summary Results</h2>
+    <div class="scroll"><table id="scSum"></table></div>
+    <div class="foot" id="scFoot"></div>
+  </div>
+</div>
+
 </div>
 
 <div class="tip" id="tip"></div>
@@ -192,6 +249,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
 </dialog>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 /* ===== 2027 Prime Agency Program rules (Guidelines 326584, 12/26) ===== */
 const KPIS = [
@@ -236,7 +294,7 @@ let ROSTER = [];
 
 /* ===== Saved state (this browser) ===== */
 const STORE='prime-tracker-2027-v1';
-let state = JSON.parse(localStorage.getItem(STORE)||'null') || {month:1, results:{}, lrApplies:{}, updated:null, roster:[]};
+let state = {month:+localStorage.getItem(STORE+'-month')||1, results:{}, lrApplies:{}, updated:null, roster:[]};
 state.roster ??= [];
 function applyRoster(){
   ROSTER = state.roster;
@@ -256,9 +314,9 @@ function loadRoster(text){
   const roster=body.filter(c=>g(c,'agency')).map(c=>({agency:g(c,'agency'),upn:g(c,'upn'),name:g(c,'name'),tenure:+g(c,'tenure')||0,
     band:fixBand(g(c,'band')),lastPct:+g(c,'last_pct')||0,lastPossible:+g(c,'last_possible')||10}));
   const bad=roster.filter(r=>!ANNUAL[r.band]); if(bad.length) throw new Error('Unknown PIF band for: '+bad.map(r=>r.name+' ("'+r.band+'")').join(', '));
-  state.roster=roster; applyRoster(); save(); return roster.length;
+  return roster;
 }
-const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
+const save=()=>localStorage.setItem(STORE+'-month',state.month); // only the chosen month stays in the browser; data lives in Supabase
 const blank=()=>({auto_home:0,specialty:0,business:0,life:0,loss_ratio:'',staff:0});
 const resFor=(m,ag)=> (state.results[m]||{})[ag] || blank();
 
@@ -283,7 +341,7 @@ let sortK='pct', sortDir=-1;
 
 function render(){
   const m=state.month, all=rows(), mName=MONTHS[m-1]+' 2027';
-  $('#asof').textContent = state.updated || 'no results entered yet (all at zero)';
+  $('#asof').textContent = (state.autoThrough ? 'new business from Power BI through '+new Date(state.autoThrough+'T12:00').toLocaleDateString()+' · ' : '') + (state.updated || 'no results entered yet');
   $('#monthLbl').textContent = mName;
 
   const prime=all.filter(r=>r.lvl.id==='p').length;
@@ -347,7 +405,7 @@ function renderTargets(){
 /* controls */
 MONTHS.forEach((n,i)=>$('#month').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
 $('#month').value=state.month;
-$('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();});
+$('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();route();});
 function fillBands(){ $('#fBand').innerHTML='<option value="">All PIF bands</option>'+[...new Set(ROSTER.map(r=>r.band))].map(b=>`<option>${b}</option>`).join(''); }
 fillBands();
 LEVELS.forEach(l=>$('#fLvl').insertAdjacentHTML('beforeend',`<option value="${l.id}">${l.name}</option>`));
@@ -363,7 +421,6 @@ document.addEventListener('mousemove',e=>{ const el=e.target.closest('[data-tip]
 
 /* edit dialog */
 let editing=null;
-const stamp=()=>{state.updated=new Date().toLocaleString();};
 function readForm(){ const o={}; for(const k of KPIS){ const v=document.getElementById('in_'+k.k).value; o[k.k]= k.k==='loss_ratio' ? (v===''?'':+v) : (+v||0);} return o; }
 function liveScore(){
   const a=ROSTER.find(r=>r.agency===editing), keep=state.lrApplies[editing];
@@ -372,21 +429,23 @@ function liveScore(){
   document.getElementById('in_loss_ratio').disabled=!$('#lrApplies').checked;
   $('#dlgScore').innerHTML=`${fmt(s.pts)} / ${s.possible} pts · ${fmt(s.pct)}% · ${s.lvl.name}`;
 }
-$('#tbody').addEventListener('click',e=>{
-  const tr=e.target.closest('tr.row'); if(!tr) return;
-  editing=tr.dataset.a; const a=ROSTER.find(r=>r.agency===editing), m=state.month, t=ytdTargets(a.band,m), r=resFor(m,editing);
+function openEditor(ag){
+  editing=ag; const a=ROSTER.find(r=>r.agency===editing), m=state.month, t=ytdTargets(a.band,m), r=resFor(m,editing);
   $('#dlgTitle').textContent=a.name;
   $('#dlgSub').textContent=`${MONTHS[m-1]} 2027 YTD · Agency ${a.agency} · UPN ${a.upn} · PIF band ${a.band}`;
   $('#dlgForm').innerHTML=`<div class="h">KPI</div><div class="h">YTD actual</div><div class="h">YTD target</div>`+KPIS.map(k=>
     `<label for="in_${k.k}">${k.label} <span class="muted">(${k.pts} pt${k.pts>1?'s':''})</span></label>
-     <input type="number" min="0" step="any" id="in_${k.k}" value="${r[k.k]}" ${k.k==='loss_ratio'?'placeholder="e.g. 97"':''}>
+     <input type="number" min="0" step="any" id="in_${k.k}" value="${r[k.k]}" ${k.k==='loss_ratio'?'placeholder="e.g. 97"':''} ${k.nb&&state.autoThrough?'disabled title="Filled in automatically from Power BI"':''}>
      <div class="muted">${t[k.k]}${k.k==='loss_ratio'?'% or lower':''}</div>`).join('')+
     `<label style="grid-column:1/-1;font-size:12px"><input type="checkbox" id="lrApplies" ${state.lrApplies[editing]?'checked':''}> Loss Ratio KPI applies (agency has 13+ months since full-time appointment)</label>`;
   $('#dlgForm').oninput=liveScore; liveScore(); $('#dlg').showModal();
-});
+}
+$('#tbody').addEventListener('click',e=>{ const tr=e.target.closest('tr.row'); if(tr) location.hash='agent='+encodeURIComponent(tr.dataset.a); });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
-$('#dlgSave').onclick=()=>{ const m=state.month; (state.results[m]??={})[editing]=readForm();
-  state.lrApplies[editing]=$('#lrApplies').checked; stamp(); save(); $('#dlg').close(); render(); };
+$('#dlgSave').onclick=async()=>{ const m=state.month;
+  try{ await DB.saveResults(m,{[editing]:readForm()}); await DB.setLr(editing,$('#lrApplies').checked); }
+  catch(err){ alert('Could not save: '+err.message); return; }
+  $('#dlg').close(); await pull(); };
 
 /* CSV */
 $('#btnExport').onclick=()=>{
@@ -396,22 +455,181 @@ $('#btnExport').onclick=()=>{
   a.download=`prime-results-${MONTHS[state.month-1]}-2027.csv`; a.click(); };
 $('#btnImport').onclick=()=>$('#imp').showModal();
 $('#impCancel').onclick=()=>$('#imp').close();
-$('#impGo').onclick=()=>{
+$('#impGo').onclick=async()=>{ const batch={};
   const lines=$('#impText').value.trim().split(/\r?\n/); if(lines.length<2) return;
   const head=lines.shift().split(',').map(s=>s.trim().toLowerCase()); let n=0, m=state.month;
   for(const line of lines){ const c=line.split(','); const o=Object.fromEntries(head.map((h,i)=>[h,(c[i]||'').trim()]));
     if(!ROSTER.find(r=>r.agency===o.agency)) continue;
     const rec=blank(); for(const k of KPIS) rec[k.k]= k.k==='loss_ratio' ? (o[k.k]===''||o[k.k]==null?'':+o[k.k]) : (+o[k.k]||0);
-    (state.results[m]??={})[o.agency]=rec; n++; }
-  stamp(); save(); $('#imp').close(); render(); alert(`Imported ${n} agenc${n===1?'y':'ies'} into ${MONTHS[m-1]} 2027.`); };
+    batch[o.agency]=rec; n++; }
+  try{ await DB.saveResults(m,batch); }catch(err){ alert('Could not import: '+err.message); return; }
+  $('#imp').close(); await pull(); alert(`Imported ${n} agenc${n===1?'y':'ies'} into ${MONTHS[m-1]} 2027.`); };
 $('#btnRoster').onclick=()=>$('#ros').showModal();
 $('#rosCancel').onclick=()=>$('#ros').close();
 const readFileInto=(inp,ta)=>$(inp).addEventListener('change',e=>{const f=e.target.files[0]; if(f) f.text().then(t=>$(ta).value=t);});
 readFileInto('#rosFile','#rosText'); readFileInto('#impFile','#impText');
-$('#rosGo').onclick=()=>{ try{ const n=loadRoster($('#rosText').value); fillBands(); $('#ros').close(); render(); alert(`Loaded ${n} agencies.`);}catch(err){alert(err.message);} };
-$('#btnReset').onclick=()=>{ if(confirm('Clear ALL entered results for every month? (The roster stays loaded.)')){ state.results={}; state.updated=null; save(); render(); } };
+$('#rosGo').onclick=async()=>{ try{ const r=loadRoster($('#rosText').value); await DB.saveRoster(r); $('#ros').close(); await pull(); alert(`Loaded ${r.length} agencies.`);}catch(err){alert(err.message);} };
+$('#btnReset').onclick=async()=>{ if(confirm('Clear ALL entered results for every month, for everyone? (The roster stays loaded.)')){ try{ await DB.clearResults(); }catch(err){ alert(err.message); } await pull(); } };
 
-render();
+/* ===== Agent scorecard view (#agent=<agency #>) ===== */
+const SC_ROWS=[ // display name and row colour class, in scorecard order
+  {k:'auto_home', name:'Auto & Home NB', cls:'nb big'},
+  {k:'specialty', name:'Specialty & Umbrella NB', cls:'nb'},
+  {k:'business',  name:'Business Insurance NB', cls:'nb'},
+  {k:'life',      name:'Life & FFS NB', cls:'nb'},
+  {k:'loss_ratio',name:'Prior Month Loss Ratio Score', cls:'lr'},
+  {k:'staff',     name:'L&A Staff', cls:'staff'},
+];
+const pctTxt=f=>fmt(f*100)+'%';
+const pctCls=f=>f>=1-1e-9?'full':(f<0.5?'bad':'');
+function districtRank(ag,m){
+  const sorted=ROSTER.map(a=>({a:a.agency,p:score(a,m).pct})).sort((x,y)=>y.p-x.p);
+  const me=sorted.find(x=>x.a===ag); return 1+sorted.filter(x=>x.p>me.p+1e-9).length;
+}
+function renderScorecard(ag){
+  const a=ROSTER.find(r=>r.agency===ag); if(!a) return false;
+  const m=state.month, s=score(a,m), mName=MONTHS[m-1]+' 2027';
+  $('#scName').textContent=a.name;
+  $('#scAgent').value=ag; $('#scMonth').value=m;
+  $('#scHead').innerHTML=`<thead><tr><th>Achievement Level</th><th>% of Points</th><th>District Rank</th><th>PIF Band</th><th>Agency #</th><th>2026 Result</th><th>Report Month</th></tr></thead>
+    <tbody><tr class="lvlrow"><td>${s.lvl.name}</td><td>${fmt(s.pct)}%</td><td>${districtRank(ag,m)}/${ROSTER.length}</td><td>${a.band}</td><td>${a.agency}</td><td>${levelFor(a.lastPct).name} · ${fmt(a.lastPct)}%</td><td>${mName}</td></tr></tbody>`;
+  const body=SC_ROWS.map(row=>{
+    const k=KPIS.find(x=>x.k===row.k), f=s.per[row.k], act=s.r[row.k], tgt=s.t[row.k];
+    const lab=`<td class="kpi ${row.cls}">${row.name}</td>`;
+    if(f===null) return `<tr>${lab}<td class="na" colspan="7">Not counted yet: applies 13 months after full-time appointment</td></tr>`;
+    let res,tg,vs,toT;
+    if(row.k==='loss_ratio'){
+      const has=!(act===''||act==null); res=has?fmt(act)+'%':'—'; tg=tgt+'%';
+      vs=has?(act-tgt>0?'+':'')+fmt(act-tgt)+'%':'—'; toT='—';
+    } else {
+      const d=row.k==='staff'?2:0, v=+act||0; res=fmt(v,d); tg=fmt(tgt,d);
+      vs=fmt(v-tgt,d); toT=pctTxt(tgt?v/tgt:0);
+    }
+    return `<tr>${lab}<td>${res}</td><td>${tg}</td><td>${vs}</td><td>${toT}</td><td>${fmt(k.pts)}</td><td>${fmt(f*k.pts)}</td><td class="${pctCls(f)}">${pctTxt(f)}</td></tr>`;
+  }).join('');
+  $('#scSum').innerHTML=`<thead>
+    <tr class="group"><th class="blank"></th><th colspan="7">Results Through Report Month</th></tr>
+    <tr><th style="text-align:left">Key Performance Indicator</th><th>YTD Result</th><th>YTD Target</th><th>VS Target</th><th>% to Target</th><th>Points Possible</th><th>Points Achieved</th><th>% of Points</th></tr></thead>
+    <tbody>${body}<tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td>${fmt(s.possible)}</td><td>${fmt(s.pts)}</td><td>${fmt(s.pct)}%</td></tr></tbody>`;
+  $('#scFoot').innerHTML = s.next
+    ? `<b>${fmt(s.gap)} more points</b> reaches ${s.next.name} (${s.next.min}% of ${s.possible} points). Targets are ${mName} YTD for the ${a.band} PIF band. Loss Ratio Score uses the prior month's score: 105% or higher earns 0, 95% or lower earns the full point.`
+    : `At the top level for ${mName}. Targets are ${mName} YTD for the ${a.band} PIF band.`;
+  return true;
+}
+function route(){
+  const ag=decodeURIComponent((location.hash.match(/^#agent=(.+)$/)||[])[1]||'');
+  const show=ag&&renderScorecard(ag);
+  if(!signedIn) return;
+  $('#home').style.display=show?'none':''; $('#scView').style.display=show?'':'none';
+  if(show) window.scrollTo(0,0);
+}
+function fillAgents(){ $('#scAgent').innerHTML=[...ROSTER].sort((x,y)=>x.name.localeCompare(y.name)).map(a=>`<option value="${a.agency}">${a.name}</option>`).join(''); }
+MONTHS.forEach((n,i)=>$('#scMonth').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
+fillAgents();
+$('#scAgent').addEventListener('input',e=>location.hash='agent='+encodeURIComponent(e.target.value));
+$('#scMonth').addEventListener('input',e=>{state.month=+e.target.value; $('#month').value=state.month; save(); render(); route();});
+$('#scBack').onclick=()=>{ location.hash=''; };
+$('#scEdit').onclick=()=>openEditor($('#scAgent').value);
+const step=d=>{ const o=[...$('#scAgent').options], i=o.findIndex(x=>x.selected); location.hash='agent='+encodeURIComponent(o[(i+d+o.length)%o.length].value); };
+$('#scPrev').onclick=()=>step(-1); $('#scNext').onclick=()=>step(1);
+addEventListener('hashchange',route);
+
+/* ===== Shared data (Supabase): sign-in + roster + results ===== */
+// Publishable values. Safe in public code: row-level security only lets emails on the access list read or write.
+const SUPABASE_URL='https://ieddravpbhzihjnjqyrr.supabase.co', SUPABASE_KEY='sb_publishable_D2O4hrfjXf32OTLJJ5cuSw_cperNVNS';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let signedIn=false;
+const num=v=>v==null?0:+v;
+const DB={
+  async must(q){ const {data,error}=await q; if(error) throw error; return data; },
+  saveRoster(roster){ return this.must(sb.from('prime_roster').upsert(roster.map(r=>({
+    agency:r.agency, upn:r.upn, name:r.name, tenure:r.tenure, band:r.band, last_pct:r.lastPct, last_possible:r.lastPossible,
+    lr_applies: r.agency in state.lrApplies ? state.lrApplies[r.agency] : r.lastPossible!==9 })))); },
+  setLr(agency,on){ return this.must(sb.from('prime_roster').update({lr_applies:on}).eq('agency',agency)); },
+  saveResults(month,byAgency){ return this.must(sb.from('prime_results').upsert(Object.entries(byAgency).map(([agency,r])=>({
+    month, agency, auto_home:r.auto_home, specialty:r.specialty, business:r.business, life:r.life,
+    loss_ratio: r.loss_ratio===''||r.loss_ratio==null?null:+r.loss_ratio, staff:r.staff })))); },
+  clearResults(){ return this.must(sb.from('prime_results').delete().gte('month',1)); },
+};
+async function pull(){
+  const [ros,res]=await Promise.all([DB.must(sb.from('prime_roster').select('*').order('name')), DB.must(sb.from('prime_results').select('*'))]);
+  state.roster=ros.map(r=>({agency:r.agency,upn:r.upn||'',name:r.name,tenure:r.tenure||0,band:r.band,lastPct:num(r.last_pct),lastPossible:num(r.last_possible)||10}));
+  state.lrApplies=Object.fromEntries(ros.map(r=>[r.agency, r.lr_applies ?? num(r.last_possible)!==9]));
+  state.results={}; let last=null;
+  for(const r of res){ (state.results[r.month]??={})[r.agency]={auto_home:num(r.auto_home),specialty:num(r.specialty),business:num(r.business),life:num(r.life),
+      loss_ratio:r.loss_ratio==null?'':+r.loss_ratio,staff:num(r.staff)};
+    if(!last||r.updated_at>last.updated_at) last=r; }
+  state.updated = last ? new Date(last.updated_at).toLocaleString()+(last.updated_by?' by '+last.updated_by:'') : null;
+  applyDaily(await pullDaily());
+  applyRoster(); fillBands(); fillAgents(); render(); route();
+}
+/* New business pulled from the Power BI Daily page: daily counts per agency and KPI, summed into each month's YTD.
+   When the ledger has data, it replaces the typed-in new-business numbers; loss ratio and staff stay manual. */
+const YEAR=2027, NB_KEYS=['auto_home','specialty','business','life'];
+async function pullDaily(){
+  const out=[]; for(let from=0;;from+=1000){
+    const page=await DB.must(sb.from('prime_daily').select('day,agency,kpi,count').gte('day',`${YEAR}-01-01`).lte('day',`${YEAR}-12-31`).order('day').range(from,from+999));
+    out.push(...page); if(page.length<1000) return out; }
+}
+function applyDaily(rows){
+  state.autoThrough=null; if(!rows.length) return;
+  const byMonth={}; // month -> agency -> kpi -> count in that month
+  for(const r of rows){ const cell=((byMonth[+r.day.slice(5,7)]??={})[r.agency]??={}); cell[r.kpi]=(cell[r.kpi]||0)+r.count;
+    if(!state.autoThrough||r.day>state.autoThrough) state.autoThrough=r.day; }
+  const lastMonth=+state.autoThrough.slice(5,7), run={};
+  for(let m=1;m<=lastMonth;m++){
+    for(const a of state.roster){ const c=(run[a.agency]??=Object.fromEntries(NB_KEYS.map(k=>[k,0])));
+      for(const k of NB_KEYS) c[k]+=((byMonth[m]||{})[a.agency]||{})[k]||0;
+      const rec=((state.results[m]??={})[a.agency]??=blank()); for(const k of NB_KEYS) rec[k]=c[k]; }
+  }
+}
+/* Used by the scheduled Power BI pull: takes "YYYYMMDD,agency,k,count;..." (k = a/s/b/l) and upserts it into prime_daily.
+   With fromDay/toDay, that window is cleared first, so a count Power BI later lowers is corrected too. */
+window.primeImportDaily = async function(enc, fromDay, toDay){
+  const K={a:'auto_home',s:'specialty',b:'business',l:'life'}, known=new Set(state.roster.map(r=>r.agency)), iso=d=>`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
+  const rows=enc.split(';').filter(Boolean).map(x=>{const [d,agency,k,c]=x.split(','); return {day:iso(d),agency,kpi:K[k],count:+c};});
+  const unknown=[...new Set(rows.filter(r=>!known.has(r.agency)).map(r=>r.agency))];
+  const keep=rows.filter(r=>known.has(r.agency));
+  if(fromDay&&toDay){ // zero out the window first so a count that dropped in Power BI is reflected
+    await DB.must(sb.from('prime_daily').delete().gte('day',fromDay).lte('day',toDay)); }
+  for(let i=0;i<keep.length;i+=500) await DB.must(sb.from('prime_daily').upsert(keep.slice(i,i+500).map(r=>({...r,pulled_at:new Date().toISOString()}))));
+  await pull();
+  return {saved:keep.length, unknownAgencies:unknown, through:state.autoThrough};
+};
+function showGate(msg){ signedIn=false; $('#gate').style.display=''; $('#home').style.display='none'; $('#scView').style.display='none'; $('#gateMsg').textContent=msg||''; }
+async function enter(session){
+  const email=session.user.email; $('#who').textContent=email;
+  const {data:ok,error}=await sb.rpc('prime_has_access');
+  // Stay signed in when not approved yet, so once the email is added a reload is enough (no new sign-in email needed).
+  if(error||!ok){ showGate(`${email} doesn't have access to this tracker yet. Ask Devin to add it, then reload this page.`); return; }
+  signedIn=true; $('#gate').style.display='none'; route(); if(!location.hash) $('#home').style.display='';
+  try{ await pull(); }catch(err){ alert('Could not load data: '+err.message); }
+}
+$('#gateForm').addEventListener('submit',async e=>{ e.preventDefault(); const email=$('#gateEmail').value.trim(); $('#gateGo').disabled=true;
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  $('#gateGo').disabled=false;
+  $('#gateMsg').textContent=error?'Could not send the link: '+error.message:`Check ${email} for a sign-in link. You can close this tab.`; });
+$('#pwForm').addEventListener('submit',async e=>{ e.preventDefault(); $('#pwGo').disabled=true;
+  const {data,error}=await sb.auth.signInWithPassword({email:$('#pwEmail').value.trim(),password:$('#pwPass').value});
+  $('#pwGo').disabled=false; $('#pwPass').value='';
+  if(error){ $('#gateMsg').textContent='Could not sign in: '+error.message; return; }
+  // onAuthStateChange(SIGNED_IN) opens the tracker
+  });
+$('#btnPw').onclick=async()=>{ const pw=prompt('Choose a password for signing in to this tracker (at least 8 characters):'); if(!pw) return;
+  if(pw.length<8){ alert('Use at least 8 characters.'); return; }
+  const {error}=await sb.auth.updateUser({password:pw}); alert(error?'Could not set password: '+error.message:'Password set. Next time you can sign in with your email and this password.'); };
+$('#btnOut').onclick=async()=>{ await sb.auth.signOut(); showGate('Signed out.'); };
+async function boot(){
+  render();
+  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'&&!signedIn&&session) enter(session); });
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) enter(session); else if(!signedIn) showGate();
+  // Keep everyone's view current: refresh when the tab comes back into view and every 2 minutes while open.
+  document.addEventListener('visibilitychange',()=>{ if(signedIn&&!document.hidden) pull().catch(()=>{}); });
+  setInterval(()=>{ if(signedIn&&!document.hidden) pull().catch(()=>{}); },120000);
+}
+
+boot();
 </script>
 </body>
 </html>
