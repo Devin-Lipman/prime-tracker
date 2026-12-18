@@ -56,3 +56,19 @@ create policy prime_roster_rw on public.prime_roster for all to authenticated
 drop policy if exists prime_results_rw on public.prime_results;
 create policy prime_results_rw on public.prime_results for all to authenticated
   using ((select public.prime_has_access())) with check ((select public.prime_has_access()));
+
+-- Daily new-business counts pulled from the Power BI Daily page (one row per day, agency and Prime KPI).
+create table if not exists public.prime_daily (
+  day        date not null,
+  agency     text not null references public.prime_roster(agency) on delete cascade,
+  kpi        text not null check (kpi in ('auto_home','specialty','business','life')),
+  count      int  not null default 0,
+  pulled_at  timestamptz not null default now(),
+  primary key (day, agency, kpi)
+);
+alter table public.prime_daily enable row level security;
+revoke all on public.prime_daily from anon;
+grant select, insert, update, delete on public.prime_daily to authenticated;
+drop policy if exists prime_daily_rw on public.prime_daily;
+create policy prime_daily_rw on public.prime_daily for all to authenticated
+  using ((select public.prime_has_access())) with check ((select public.prime_has_access()));

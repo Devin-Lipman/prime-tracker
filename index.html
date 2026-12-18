@@ -341,7 +341,7 @@ let sortK='pct', sortDir=-1;
 
 function render(){
   const m=state.month, all=rows(), mName=MONTHS[m-1]+' 2027';
-  $('#asof').textContent = state.updated || 'no results entered yet (all at zero)';
+  $('#asof').textContent = (state.autoThrough ? 'new business from Power BI through '+new Date(state.autoThrough+'T12:00').toLocaleDateString()+' · ' : '') + (state.updated || 'no results entered yet');
   $('#monthLbl').textContent = mName;
 
   const prime=all.filter(r=>r.lvl.id==='p').length;
@@ -435,7 +435,7 @@ function openEditor(ag){
   $('#dlgSub').textContent=`${MONTHS[m-1]} 2027 YTD · Agency ${a.agency} · UPN ${a.upn} · PIF band ${a.band}`;
   $('#dlgForm').innerHTML=`<div class="h">KPI</div><div class="h">YTD actual</div><div class="h">YTD target</div>`+KPIS.map(k=>
     `<label for="in_${k.k}">${k.label} <span class="muted">(${k.pts} pt${k.pts>1?'s':''})</span></label>
-     <input type="number" min="0" step="any" id="in_${k.k}" value="${r[k.k]}" ${k.k==='loss_ratio'?'placeholder="e.g. 97"':''}>
+     <input type="number" min="0" step="any" id="in_${k.k}" value="${r[k.k]}" ${k.k==='loss_ratio'?'placeholder="e.g. 97"':''} ${k.nb&&state.autoThrough?'disabled title="Filled in automatically from Power BI"':''}>
      <div class="muted">${t[k.k]}${k.k==='loss_ratio'?'% or lower':''}</div>`).join('')+
     `<label style="grid-column:1/-1;font-size:12px"><input type="checkbox" id="lrApplies" ${state.lrApplies[editing]?'checked':''}> Loss Ratio KPI applies (agency has 13+ months since full-time appointment)</label>`;
   $('#dlgForm').oninput=liveScore; liveScore(); $('#dlg').showModal();
@@ -560,7 +560,28 @@ async function pull(){
       loss_ratio:r.loss_ratio==null?'':+r.loss_ratio,staff:num(r.staff)};
     if(!last||r.updated_at>last.updated_at) last=r; }
   state.updated = last ? new Date(last.updated_at).toLocaleString()+(last.updated_by?' by '+last.updated_by:'') : null;
+  applyDaily(await pullDaily());
   applyRoster(); fillBands(); fillAgents(); render(); route();
+}
+/* New business pulled from the Power BI Daily page: daily counts per agency and KPI, summed into each month's YTD.
+   When the ledger has data, it replaces the typed-in new-business numbers; loss ratio and staff stay manual. */
+const YEAR=2027, NB_KEYS=['auto_home','specialty','business','life'];
+async function pullDaily(){
+  const out=[]; for(let from=0;;from+=1000){
+    const page=await DB.must(sb.from('prime_daily').select('day,agency,kpi,count').gte('day',`${YEAR}-01-01`).lte('day',`${YEAR}-12-31`).order('day').range(from,from+999));
+    out.push(...page); if(page.length<1000) return out; }
+}
+function applyDaily(rows){
+  state.autoThrough=null; if(!rows.length) return;
+  const byMonth={}; // month -> agency -> kpi -> count in that month
+  for(const r of rows){ const cell=((byMonth[+r.day.slice(5,7)]??={})[r.agency]??={}); cell[r.kpi]=(cell[r.kpi]||0)+r.count;
+    if(!state.autoThrough||r.day>state.autoThrough) state.autoThrough=r.day; }
+  const lastMonth=+state.autoThrough.slice(5,7), run={};
+  for(let m=1;m<=lastMonth;m++){
+    for(const a of state.roster){ const c=(run[a.agency]??=Object.fromEntries(NB_KEYS.map(k=>[k,0])));
+      for(const k of NB_KEYS) c[k]+=((byMonth[m]||{})[a.agency]||{})[k]||0;
+      const rec=((state.results[m]??={})[a.agency]??=blank()); for(const k of NB_KEYS) rec[k]=c[k]; }
+  }
 }
 function showGate(msg){ signedIn=false; $('#gate').style.display=''; $('#home').style.display='none'; $('#scView').style.display='none'; $('#gateMsg').textContent=msg||''; }
 async function enter(session){
