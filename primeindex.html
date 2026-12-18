@@ -69,11 +69,34 @@ dialog::backdrop{background:rgba(0,0,0,.35)}
 .note{font-size:12px;color:var(--text-secondary)}
 .note li{margin:3px 0}
 textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;font:12px ui-monospace,monospace;padding:8px}
+
+/* ===== Agent scorecard (mirrors the corporate Prime scorecard layout) ===== */
+.sc{--sc-navy:#0a4f9e;--sc-ink:#191919;--sc-line:#1a1a1a;--sc-zebra:#ececec;background:#fff;color:var(--sc-ink);border-radius:12px;padding:22px 28px 28px;color-scheme:light}
+.sc-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sc h1.sc-name{font:700 40px/1.1 Arial,Helvetica,sans-serif;color:var(--sc-navy);margin:10px 0 16px 14px}
+.sc h2.sc-h{font:400 26px/1.2 Arial,Helvetica,sans-serif;color:var(--sc-navy);margin:30px 0 12px}
+.sc table{border-collapse:collapse;font:14px Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums;width:auto}
+.sc th,.sc td{white-space:nowrap;padding:3px 10px;border:1px solid #b9b9b9;text-align:center;cursor:default}
+.sc thead th{background:var(--sc-navy);color:#fff;font-weight:400;font-size:14px;padding:6px 12px;border-color:#fff}
+.sc .boxed{border:2px solid var(--sc-line)}
+.sc .lvlrow td{padding:5px 12px}
+.sc .group th{background:#fff;color:var(--sc-ink);border:1px solid var(--sc-line);font-size:13px}
+.sc .group th.blank{border:none;border-right:1px solid var(--sc-line)}
+.sc tbody tr:nth-child(even) td:not(.kpi){background:var(--sc-zebra)}
+.sc td.kpi{text-align:left;color:#fff;padding:3px 8px;border-color:#fff;min-width:190px}
+.sc td.kpi.nb{background:#3a9ff0}.sc td.kpi.nb.big{background:#0f6fd1}
+.sc td.kpi.lr{background:#e2142d}.sc td.kpi.staff{background:#a3121f}
+.sc .total td{background:var(--sc-navy)!important;color:#fff;border-color:var(--sc-navy)}
+.sc .total td:first-child{text-align:left}
+.sc .bad{color:#e2142d}.sc .full{color:#0a4f9e}
+.sc .na{color:#8a8f98}
+.sc .foot{font:12px Arial,Helvetica,sans-serif;color:#555;margin-top:10px;max-width:980px}
+.sc .scroll{overflow-x:auto}
 </style>
 </head>
 <body>
 <div class="viz-root">
-<div class="wrap">
+<div class="wrap" id="home">
 <header>
   <div>
     <h1>Prime Scorecard Tracker</h1>
@@ -118,7 +141,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
     <input type="search" id="q" placeholder="Search agent or agency #">
     <select id="fBand"><option value="">All PIF bands</option></select>
     <select id="fLvl"><option value="">All levels</option></select>
-    <span class="note">Click a row to enter that agency's YTD results for the selected month.</span>
+    <span class="note">Click a row to open that agent's scorecard.</span>
   </div>
   <div style="overflow-x:auto">
   <table>
@@ -161,6 +184,27 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
   </div>
 </div>
 </div>
+
+<div class="wrap" id="scView" style="display:none">
+  <div class="sc">
+    <div class="sc-nav">
+      <button class="btn" id="scBack">&larr; All agencies</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <select id="scAgent" aria-label="Agent"></select>
+        <select id="scMonth" aria-label="Report month"></select>
+        <button class="btn" id="scPrev" aria-label="Previous agent">&lsaquo;</button>
+        <button class="btn" id="scNext" aria-label="Next agent">&rsaquo;</button>
+        <button class="btn primary" id="scEdit">Edit results</button>
+      </div>
+    </div>
+    <h1 class="sc-name" id="scName"></h1>
+    <div class="scroll"><table class="boxed" id="scHead"></table></div>
+    <h2 class="sc-h">Summary Results</h2>
+    <div class="scroll"><table id="scSum"></table></div>
+    <div class="foot" id="scFoot"></div>
+  </div>
+</div>
+
 </div>
 
 <div class="tip" id="tip"></div>
@@ -347,7 +391,7 @@ function renderTargets(){
 /* controls */
 MONTHS.forEach((n,i)=>$('#month').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
 $('#month').value=state.month;
-$('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();});
+$('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();route();});
 function fillBands(){ $('#fBand').innerHTML='<option value="">All PIF bands</option>'+[...new Set(ROSTER.map(r=>r.band))].map(b=>`<option>${b}</option>`).join(''); }
 fillBands();
 LEVELS.forEach(l=>$('#fLvl').insertAdjacentHTML('beforeend',`<option value="${l.id}">${l.name}</option>`));
@@ -372,9 +416,8 @@ function liveScore(){
   document.getElementById('in_loss_ratio').disabled=!$('#lrApplies').checked;
   $('#dlgScore').innerHTML=`${fmt(s.pts)} / ${s.possible} pts · ${fmt(s.pct)}% · ${s.lvl.name}`;
 }
-$('#tbody').addEventListener('click',e=>{
-  const tr=e.target.closest('tr.row'); if(!tr) return;
-  editing=tr.dataset.a; const a=ROSTER.find(r=>r.agency===editing), m=state.month, t=ytdTargets(a.band,m), r=resFor(m,editing);
+function openEditor(ag){
+  editing=ag; const a=ROSTER.find(r=>r.agency===editing), m=state.month, t=ytdTargets(a.band,m), r=resFor(m,editing);
   $('#dlgTitle').textContent=a.name;
   $('#dlgSub').textContent=`${MONTHS[m-1]} 2027 YTD · Agency ${a.agency} · UPN ${a.upn} · PIF band ${a.band}`;
   $('#dlgForm').innerHTML=`<div class="h">KPI</div><div class="h">YTD actual</div><div class="h">YTD target</div>`+KPIS.map(k=>
@@ -383,10 +426,11 @@ $('#tbody').addEventListener('click',e=>{
      <div class="muted">${t[k.k]}${k.k==='loss_ratio'?'% or lower':''}</div>`).join('')+
     `<label style="grid-column:1/-1;font-size:12px"><input type="checkbox" id="lrApplies" ${state.lrApplies[editing]?'checked':''}> Loss Ratio KPI applies (agency has 13+ months since full-time appointment)</label>`;
   $('#dlgForm').oninput=liveScore; liveScore(); $('#dlg').showModal();
-});
+}
+$('#tbody').addEventListener('click',e=>{ const tr=e.target.closest('tr.row'); if(tr) location.hash='agent='+encodeURIComponent(tr.dataset.a); });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
 $('#dlgSave').onclick=()=>{ const m=state.month; (state.results[m]??={})[editing]=readForm();
-  state.lrApplies[editing]=$('#lrApplies').checked; stamp(); save(); $('#dlg').close(); render(); };
+  state.lrApplies[editing]=$('#lrApplies').checked; stamp(); save(); $('#dlg').close(); render(); route(); };
 
 /* CSV */
 $('#btnExport').onclick=()=>{
@@ -408,10 +452,73 @@ $('#btnRoster').onclick=()=>$('#ros').showModal();
 $('#rosCancel').onclick=()=>$('#ros').close();
 const readFileInto=(inp,ta)=>$(inp).addEventListener('change',e=>{const f=e.target.files[0]; if(f) f.text().then(t=>$(ta).value=t);});
 readFileInto('#rosFile','#rosText'); readFileInto('#impFile','#impText');
-$('#rosGo').onclick=()=>{ try{ const n=loadRoster($('#rosText').value); fillBands(); $('#ros').close(); render(); alert(`Loaded ${n} agencies.`);}catch(err){alert(err.message);} };
+$('#rosGo').onclick=()=>{ try{ const n=loadRoster($('#rosText').value); fillBands(); fillAgents(); $('#ros').close(); render(); alert(`Loaded ${n} agencies.`);}catch(err){alert(err.message);} };
 $('#btnReset').onclick=()=>{ if(confirm('Clear ALL entered results for every month? (The roster stays loaded.)')){ state.results={}; state.updated=null; save(); render(); } };
 
+/* ===== Agent scorecard view (#agent=<agency #>) ===== */
+const SC_ROWS=[ // display name and row colour class, in scorecard order
+  {k:'auto_home', name:'Auto & Home NB', cls:'nb big'},
+  {k:'specialty', name:'Specialty & Umbrella NB', cls:'nb'},
+  {k:'business',  name:'Business Insurance NB', cls:'nb'},
+  {k:'life',      name:'Life & FFS NB', cls:'nb'},
+  {k:'loss_ratio',name:'Prior Month Loss Ratio Score', cls:'lr'},
+  {k:'staff',     name:'L&A Staff', cls:'staff'},
+];
+const pctTxt=f=>fmt(f*100)+'%';
+const pctCls=f=>f>=1-1e-9?'full':(f<0.5?'bad':'');
+function districtRank(ag,m){
+  const sorted=ROSTER.map(a=>({a:a.agency,p:score(a,m).pct})).sort((x,y)=>y.p-x.p);
+  const me=sorted.find(x=>x.a===ag); return 1+sorted.filter(x=>x.p>me.p+1e-9).length;
+}
+function renderScorecard(ag){
+  const a=ROSTER.find(r=>r.agency===ag); if(!a) return false;
+  const m=state.month, s=score(a,m), mName=MONTHS[m-1]+' 2027';
+  $('#scName').textContent=a.name;
+  $('#scAgent').value=ag; $('#scMonth').value=m;
+  $('#scHead').innerHTML=`<thead><tr><th>Achievement Level</th><th>% of Points</th><th>District Rank</th><th>PIF Band</th><th>Agency #</th><th>2026 Result</th><th>Report Month</th></tr></thead>
+    <tbody><tr class="lvlrow"><td>${s.lvl.name}</td><td>${fmt(s.pct)}%</td><td>${districtRank(ag,m)}/${ROSTER.length}</td><td>${a.band}</td><td>${a.agency}</td><td>${levelFor(a.lastPct).name} · ${fmt(a.lastPct)}%</td><td>${mName}</td></tr></tbody>`;
+  const body=SC_ROWS.map(row=>{
+    const k=KPIS.find(x=>x.k===row.k), f=s.per[row.k], act=s.r[row.k], tgt=s.t[row.k];
+    const lab=`<td class="kpi ${row.cls}">${row.name}</td>`;
+    if(f===null) return `<tr>${lab}<td class="na" colspan="7">Not counted yet: applies 13 months after full-time appointment</td></tr>`;
+    let res,tg,vs,toT;
+    if(row.k==='loss_ratio'){
+      const has=!(act===''||act==null); res=has?fmt(act)+'%':'—'; tg=tgt+'%';
+      vs=has?(act-tgt>0?'+':'')+fmt(act-tgt)+'%':'—'; toT='—';
+    } else {
+      const d=row.k==='staff'?2:0, v=+act||0; res=fmt(v,d); tg=fmt(tgt,d);
+      vs=fmt(v-tgt,d); toT=pctTxt(tgt?v/tgt:0);
+    }
+    return `<tr>${lab}<td>${res}</td><td>${tg}</td><td>${vs}</td><td>${toT}</td><td>${fmt(k.pts)}</td><td>${fmt(f*k.pts)}</td><td class="${pctCls(f)}">${pctTxt(f)}</td></tr>`;
+  }).join('');
+  $('#scSum').innerHTML=`<thead>
+    <tr class="group"><th class="blank"></th><th colspan="7">Results Through Report Month</th></tr>
+    <tr><th style="text-align:left">Key Performance Indicator</th><th>YTD Result</th><th>YTD Target</th><th>VS Target</th><th>% to Target</th><th>Points Possible</th><th>Points Achieved</th><th>% of Points</th></tr></thead>
+    <tbody>${body}<tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td>${fmt(s.possible)}</td><td>${fmt(s.pts)}</td><td>${fmt(s.pct)}%</td></tr></tbody>`;
+  $('#scFoot').innerHTML = s.next
+    ? `<b>${fmt(s.gap)} more points</b> reaches ${s.next.name} (${s.next.min}% of ${s.possible} points). Targets are ${mName} YTD for the ${a.band} PIF band. Loss Ratio Score uses the prior month's score: 105% or higher earns 0, 95% or lower earns the full point.`
+    : `At the top level for ${mName}. Targets are ${mName} YTD for the ${a.band} PIF band.`;
+  return true;
+}
+function route(){
+  const ag=decodeURIComponent((location.hash.match(/^#agent=(.+)$/)||[])[1]||'');
+  const show=ag&&renderScorecard(ag);
+  $('#home').style.display=show?'none':''; $('#scView').style.display=show?'':'none';
+  if(show) window.scrollTo(0,0);
+}
+function fillAgents(){ $('#scAgent').innerHTML=[...ROSTER].sort((x,y)=>x.name.localeCompare(y.name)).map(a=>`<option value="${a.agency}">${a.name}</option>`).join(''); }
+MONTHS.forEach((n,i)=>$('#scMonth').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
+fillAgents();
+$('#scAgent').addEventListener('input',e=>location.hash='agent='+encodeURIComponent(e.target.value));
+$('#scMonth').addEventListener('input',e=>{state.month=+e.target.value; $('#month').value=state.month; save(); render(); route();});
+$('#scBack').onclick=()=>{ location.hash=''; };
+$('#scEdit').onclick=()=>openEditor($('#scAgent').value);
+const step=d=>{ const o=[...$('#scAgent').options], i=o.findIndex(x=>x.selected); location.hash='agent='+encodeURIComponent(o[(i+d+o.length)%o.length].value); };
+$('#scPrev').onclick=()=>step(-1); $('#scNext').onclick=()=>step(1);
+addEventListener('hashchange',route);
+
 render();
+route();
 </script>
 </body>
 </html>
