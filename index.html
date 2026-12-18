@@ -105,14 +105,14 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
         <input type="email" id="gateEmail" required placeholder="you@example.com" autocomplete="email" style="flex:1;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
         <button class="btn primary" id="gateGo">Send link</button>
       </form>
-      <details style="margin-top:14px"><summary class="note" style="cursor:pointer">Sign in with a password instead</summary>
+      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px"><p class="note" style="margin:0"><b>Or sign in with a password</b></p>
         <form id="pwForm" style="display:grid;gap:8px;margin-top:8px">
           <input type="email" id="pwEmail" required placeholder="you@example.com" autocomplete="username" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
           <input type="password" id="pwPass" required placeholder="Password" autocomplete="current-password" style="background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
           <button class="btn primary" id="pwGo">Sign in</button>
         </form>
         <p class="note">No password yet? Sign in with an email link once, then use <b>Set password</b> at the top of the tracker.</p>
-      </details>
+      </div>
     </div>
     <p class="note" id="gateMsg"></p>
   </div>
