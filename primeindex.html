@@ -96,11 +96,24 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
 </head>
 <body>
 <div class="viz-root">
-<div class="wrap" id="home">
+<div class="wrap" id="gate" style="display:none">
+  <div class="card" style="max-width:440px;margin:12vh auto 0">
+    <h1 style="margin-bottom:6px">Prime Scorecard Tracker</h1>
+    <div id="gateIn">
+      <p class="note">Sign in with your email. We'll send you a sign-in link.</p>
+      <form id="gateForm" style="display:flex;gap:8px">
+        <input type="email" id="gateEmail" required placeholder="you@example.com" autocomplete="email" style="flex:1;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font:inherit">
+        <button class="btn primary" id="gateGo">Send link</button>
+      </form>
+    </div>
+    <p class="note" id="gateMsg"></p>
+  </div>
+</div>
+<div class="wrap" id="home" style="display:none">
 <header>
   <div>
     <h1>Prime Scorecard Tracker</h1>
-    <div class="sub">2027 Prime Agency Program · Showing <b id="monthLbl"></b> year-to-date · Last updated <span id="asof"></span></div>
+    <div class="sub">2027 Prime Agency Program · Showing <b id="monthLbl"></b> year-to-date · Last updated <span id="asof"></span> · Signed in as <span id="who"></span></div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <select id="month" aria-label="Reporting month"></select>
@@ -108,12 +121,13 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
     <button class="btn" id="btnImport">Import results</button>
     <button class="btn" id="btnExport">Export CSV</button>
     <button class="btn" id="btnReset">Reset to zero</button>
+    <button class="btn" id="btnOut" title="Sign out">Sign out</button>
   </div>
 </header>
 
 <div class="card" id="empty" style="display:none">
   <h2>Load your agency roster to begin</h2>
-  <p class="note">This page doesn't store any agency data. Click <b>Load roster</b> and choose your roster CSV. It's saved only in this browser on this device, and nothing is uploaded anywhere.</p>
+  <p class="note">Click <b>Load roster</b> and choose your roster CSV. It's saved to the tracker's private database, so everyone with access sees the same agencies and results.</p>
   <button class="btn primary" onclick="document.getElementById('ros').showModal()">Load roster</button>
 </div>
 <div class="tiles" id="tiles"></div>
@@ -179,7 +193,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
       <li><b>New agencies:</b> Loss Ratio KPI doesn't apply until 13 months after full-time appointment, so they're scored out of 9. Agencies that had 9 possible points in 2026 start with it turned off — turn it on in their entry form once they reach 13 months.</li>
       <li><b>Levels:</b> Prime 70%+ · ★★★★★ 55% · ★★★★ 40% · ★★★ 25% · ★★ 10% · ★ below 10%.</li>
       <li>Official results post on the portal by the end of the following month. Use eFolio / the Loss Ratio Score tracker to enter interim numbers; the official scorecard wins if they differ.</li>
-      <li><b>Privacy:</b> this page contains no agency data. Your roster and results are saved only in this browser. Export a CSV to back them up or move them to another device.</li>
+      <li><b>Privacy:</b> the page's code has no agency data in it. The roster and results live in a private database that only approved sign-in emails can read or change.</li>
     </ul>
   </div>
 </div>
@@ -236,6 +250,7 @@ textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--tex
 </dialog>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 /* ===== 2027 Prime Agency Program rules (Guidelines 326584, 12/26) ===== */
 const KPIS = [
@@ -280,7 +295,7 @@ let ROSTER = [];
 
 /* ===== Saved state (this browser) ===== */
 const STORE='prime-tracker-2027-v1';
-let state = JSON.parse(localStorage.getItem(STORE)||'null') || {month:1, results:{}, lrApplies:{}, updated:null, roster:[]};
+let state = {month:+localStorage.getItem(STORE+'-month')||1, results:{}, lrApplies:{}, updated:null, roster:[]};
 state.roster ??= [];
 function applyRoster(){
   ROSTER = state.roster;
@@ -300,9 +315,9 @@ function loadRoster(text){
   const roster=body.filter(c=>g(c,'agency')).map(c=>({agency:g(c,'agency'),upn:g(c,'upn'),name:g(c,'name'),tenure:+g(c,'tenure')||0,
     band:fixBand(g(c,'band')),lastPct:+g(c,'last_pct')||0,lastPossible:+g(c,'last_possible')||10}));
   const bad=roster.filter(r=>!ANNUAL[r.band]); if(bad.length) throw new Error('Unknown PIF band for: '+bad.map(r=>r.name+' ("'+r.band+'")').join(', '));
-  state.roster=roster; applyRoster(); save(); return roster.length;
+  return roster;
 }
-const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
+const save=()=>localStorage.setItem(STORE+'-month',state.month); // only the chosen month stays in the browser; data lives in Supabase
 const blank=()=>({auto_home:0,specialty:0,business:0,life:0,loss_ratio:'',staff:0});
 const resFor=(m,ag)=> (state.results[m]||{})[ag] || blank();
 
@@ -407,7 +422,6 @@ document.addEventListener('mousemove',e=>{ const el=e.target.closest('[data-tip]
 
 /* edit dialog */
 let editing=null;
-const stamp=()=>{state.updated=new Date().toLocaleString();};
 function readForm(){ const o={}; for(const k of KPIS){ const v=document.getElementById('in_'+k.k).value; o[k.k]= k.k==='loss_ratio' ? (v===''?'':+v) : (+v||0);} return o; }
 function liveScore(){
   const a=ROSTER.find(r=>r.agency===editing), keep=state.lrApplies[editing];
@@ -429,8 +443,10 @@ function openEditor(ag){
 }
 $('#tbody').addEventListener('click',e=>{ const tr=e.target.closest('tr.row'); if(tr) location.hash='agent='+encodeURIComponent(tr.dataset.a); });
 $('#dlgCancel').onclick=()=>$('#dlg').close();
-$('#dlgSave').onclick=()=>{ const m=state.month; (state.results[m]??={})[editing]=readForm();
-  state.lrApplies[editing]=$('#lrApplies').checked; stamp(); save(); $('#dlg').close(); render(); route(); };
+$('#dlgSave').onclick=async()=>{ const m=state.month;
+  try{ await DB.saveResults(m,{[editing]:readForm()}); await DB.setLr(editing,$('#lrApplies').checked); }
+  catch(err){ alert('Could not save: '+err.message); return; }
+  $('#dlg').close(); await pull(); };
 
 /* CSV */
 $('#btnExport').onclick=()=>{
@@ -440,20 +456,21 @@ $('#btnExport').onclick=()=>{
   a.download=`prime-results-${MONTHS[state.month-1]}-2027.csv`; a.click(); };
 $('#btnImport').onclick=()=>$('#imp').showModal();
 $('#impCancel').onclick=()=>$('#imp').close();
-$('#impGo').onclick=()=>{
+$('#impGo').onclick=async()=>{ const batch={};
   const lines=$('#impText').value.trim().split(/\r?\n/); if(lines.length<2) return;
   const head=lines.shift().split(',').map(s=>s.trim().toLowerCase()); let n=0, m=state.month;
   for(const line of lines){ const c=line.split(','); const o=Object.fromEntries(head.map((h,i)=>[h,(c[i]||'').trim()]));
     if(!ROSTER.find(r=>r.agency===o.agency)) continue;
     const rec=blank(); for(const k of KPIS) rec[k.k]= k.k==='loss_ratio' ? (o[k.k]===''||o[k.k]==null?'':+o[k.k]) : (+o[k.k]||0);
-    (state.results[m]??={})[o.agency]=rec; n++; }
-  stamp(); save(); $('#imp').close(); render(); alert(`Imported ${n} agenc${n===1?'y':'ies'} into ${MONTHS[m-1]} 2027.`); };
+    batch[o.agency]=rec; n++; }
+  try{ await DB.saveResults(m,batch); }catch(err){ alert('Could not import: '+err.message); return; }
+  $('#imp').close(); await pull(); alert(`Imported ${n} agenc${n===1?'y':'ies'} into ${MONTHS[m-1]} 2027.`); };
 $('#btnRoster').onclick=()=>$('#ros').showModal();
 $('#rosCancel').onclick=()=>$('#ros').close();
 const readFileInto=(inp,ta)=>$(inp).addEventListener('change',e=>{const f=e.target.files[0]; if(f) f.text().then(t=>$(ta).value=t);});
 readFileInto('#rosFile','#rosText'); readFileInto('#impFile','#impText');
-$('#rosGo').onclick=()=>{ try{ const n=loadRoster($('#rosText').value); fillBands(); fillAgents(); $('#ros').close(); render(); alert(`Loaded ${n} agencies.`);}catch(err){alert(err.message);} };
-$('#btnReset').onclick=()=>{ if(confirm('Clear ALL entered results for every month? (The roster stays loaded.)')){ state.results={}; state.updated=null; save(); render(); } };
+$('#rosGo').onclick=async()=>{ try{ const r=loadRoster($('#rosText').value); await DB.saveRoster(r); $('#ros').close(); await pull(); alert(`Loaded ${r.length} agencies.`);}catch(err){alert(err.message);} };
+$('#btnReset').onclick=async()=>{ if(confirm('Clear ALL entered results for every month, for everyone? (The roster stays loaded.)')){ try{ await DB.clearResults(); }catch(err){ alert(err.message); } await pull(); } };
 
 /* ===== Agent scorecard view (#agent=<agency #>) ===== */
 const SC_ROWS=[ // display name and row colour class, in scorecard order
@@ -503,6 +520,7 @@ function renderScorecard(ag){
 function route(){
   const ag=decodeURIComponent((location.hash.match(/^#agent=(.+)$/)||[])[1]||'');
   const show=ag&&renderScorecard(ag);
+  if(!signedIn) return;
   $('#home').style.display=show?'none':''; $('#scView').style.display=show?'':'none';
   if(show) window.scrollTo(0,0);
 }
@@ -517,8 +535,58 @@ const step=d=>{ const o=[...$('#scAgent').options], i=o.findIndex(x=>x.selected)
 $('#scPrev').onclick=()=>step(-1); $('#scNext').onclick=()=>step(1);
 addEventListener('hashchange',route);
 
-render();
-route();
+/* ===== Shared data (Supabase): sign-in + roster + results ===== */
+// Publishable values. Safe in public code: row-level security only lets emails on the access list read or write.
+const SUPABASE_URL='__SUPABASE_URL__', SUPABASE_KEY='__SUPABASE_KEY__';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let signedIn=false;
+const num=v=>v==null?0:+v;
+const DB={
+  async must(q){ const {data,error}=await q; if(error) throw error; return data; },
+  saveRoster(roster){ return this.must(sb.from('prime_roster').upsert(roster.map(r=>({
+    agency:r.agency, upn:r.upn, name:r.name, tenure:r.tenure, band:r.band, last_pct:r.lastPct, last_possible:r.lastPossible,
+    lr_applies: r.agency in state.lrApplies ? state.lrApplies[r.agency] : r.lastPossible!==9 })))); },
+  setLr(agency,on){ return this.must(sb.from('prime_roster').update({lr_applies:on}).eq('agency',agency)); },
+  saveResults(month,byAgency){ return this.must(sb.from('prime_results').upsert(Object.entries(byAgency).map(([agency,r])=>({
+    month, agency, auto_home:r.auto_home, specialty:r.specialty, business:r.business, life:r.life,
+    loss_ratio: r.loss_ratio===''||r.loss_ratio==null?null:+r.loss_ratio, staff:r.staff })))); },
+  clearResults(){ return this.must(sb.from('prime_results').delete().gte('month',1)); },
+};
+async function pull(){
+  const [ros,res]=await Promise.all([DB.must(sb.from('prime_roster').select('*').order('name')), DB.must(sb.from('prime_results').select('*'))]);
+  state.roster=ros.map(r=>({agency:r.agency,upn:r.upn||'',name:r.name,tenure:r.tenure||0,band:r.band,lastPct:num(r.last_pct),lastPossible:num(r.last_possible)||10}));
+  state.lrApplies=Object.fromEntries(ros.map(r=>[r.agency, r.lr_applies ?? num(r.last_possible)!==9]));
+  state.results={}; let last=null;
+  for(const r of res){ (state.results[r.month]??={})[r.agency]={auto_home:num(r.auto_home),specialty:num(r.specialty),business:num(r.business),life:num(r.life),
+      loss_ratio:r.loss_ratio==null?'':+r.loss_ratio,staff:num(r.staff)};
+    if(!last||r.updated_at>last.updated_at) last=r; }
+  state.updated = last ? new Date(last.updated_at).toLocaleString()+(last.updated_by?' by '+last.updated_by:'') : null;
+  applyRoster(); fillBands(); fillAgents(); render(); route();
+}
+function showGate(msg){ signedIn=false; $('#gate').style.display=''; $('#home').style.display='none'; $('#scView').style.display='none'; $('#gateMsg').textContent=msg||''; }
+async function enter(session){
+  const email=session.user.email; $('#who').textContent=email;
+  const {data:ok,error}=await sb.rpc('prime_has_access');
+  if(error||!ok){ await sb.auth.signOut(); showGate(`${email} doesn't have access to this tracker. Ask Devin to add it.`); return; }
+  signedIn=true; $('#gate').style.display='none'; route(); if(!location.hash) $('#home').style.display='';
+  try{ await pull(); }catch(err){ alert('Could not load data: '+err.message); }
+}
+$('#gateForm').addEventListener('submit',async e=>{ e.preventDefault(); const email=$('#gateEmail').value.trim(); $('#gateGo').disabled=true;
+  const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
+  $('#gateGo').disabled=false;
+  $('#gateMsg').textContent=error?'Could not send the link: '+error.message:`Check ${email} for a sign-in link. You can close this tab.`; });
+$('#btnOut').onclick=async()=>{ await sb.auth.signOut(); showGate('Signed out.'); };
+async function boot(){
+  render();
+  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_IN'&&!signedIn&&session) enter(session); });
+  const {data:{session}}=await sb.auth.getSession();
+  if(session) enter(session); else if(!signedIn) showGate();
+  // Keep everyone's view current: refresh when the tab comes back into view and every 2 minutes while open.
+  document.addEventListener('visibilitychange',()=>{ if(signedIn&&!document.hidden) pull().catch(()=>{}); });
+  setInterval(()=>{ if(signedIn&&!document.hidden) pull().catch(()=>{}); },120000);
+}
+
+boot();
 </script>
 </body>
 </html>
