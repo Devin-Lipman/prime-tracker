@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prime Scorecard Tracker</title>
+<style>
+.viz-root{
+  color-scheme: light;
+  --surface-0:#f6f7f9; --surface-1:#ffffff; --border:#e3e5e8;
+  --text-primary:#191919; --text-secondary:#666666; --text-muted:#8a8f98;
+  --accent:#2370cd;
+  --lvl-1:#b6d5f8; --lvl-2:#84b9f3; --lvl-3:#519ced; --lvl-4:#2370cd; --lvl-5:#1757ac; --lvl-p:#0e3d7e;
+  --track:#eceef1; --good:#0aac23; --critical:#dc3c3d;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])) .viz-root{
+    color-scheme: dark;
+    --surface-0:#111213; --surface-1:#191919; --border:#2c2e31;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-muted:#7b7f86;
+    --accent:#338ced;
+    --lvl-1:#0f4a96; --lvl-2:#1757ac; --lvl-3:#2370cd; --lvl-4:#338ced; --lvl-5:#6aabf1; --lvl-p:#9dc8f7;
+    --track:#2a2c2f;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.viz-root{background:var(--surface-0);color:var(--text-primary);min-height:100vh;padding:24px}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:18px}
+h1{font-size:22px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--text-secondary);font-size:13px}
+.btn{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.tile .k{color:var(--text-secondary);font-size:12px}
+.tile .v{font-size:28px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .n{color:var(--text-muted);font-size:12px}
+.dist{display:flex;height:28px;gap:2px;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+.dist div{min-width:0}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text-secondary)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+select,input[type=search],input[type=number]{background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--text-secondary);font-weight:600;text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none}
+td{white-space:nowrap;padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr.row:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent);cursor:pointer}
+.num{text-align:right}
+.lvl{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.muted{color:var(--text-muted)}
+.kpis{display:grid;grid-template-columns:repeat(6,46px);gap:4px}
+.kbar{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.kbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.kbar.na{background:repeating-linear-gradient(45deg,var(--track) 0 3px,transparent 3px 6px)}
+.tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.12);display:none;z-index:20;max-width:280px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(6,30px)}}
+.close li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)}
+.close ul{list-style:none;margin:0;padding:0}
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface-1);color:var(--text-primary);padding:20px;max-width:560px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.form{display:grid;grid-template-columns:1fr 110px 90px;gap:8px 10px;align-items:center;margin:12px 0}
+.form .h{font-size:12px;color:var(--text-secondary)}
+.note{font-size:12px;color:var(--text-secondary)}
+.note li{margin:3px 0}
+textarea{width:100%;min-height:140px;background:var(--surface-0);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;font:12px ui-monospace,monospace;padding:8px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+<header>
+  <div>
+    <h1>Prime Scorecard Tracker</h1>
+    <div class="sub">2027 Prime Agency Program · Showing <b id="monthLbl"></b> year-to-date · Last updated <span id="asof"></span></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <select id="month" aria-label="Reporting month"></select>
+    <button class="btn" id="btnRoster">Load roster</button>
+    <button class="btn" id="btnImport">Import results</button>
+    <button class="btn" id="btnExport">Export CSV</button>
+    <button class="btn" id="btnReset">Reset to zero</button>
+  </div>
+</header>
+
+<div class="card" id="empty" style="display:none">
+  <h2>Load your agency roster to begin</h2>
+  <p class="note">This page doesn't store any agency data. Click <b>Load roster</b> and choose your roster CSV. It's saved only in this browser on this device, and nothing is uploaded anywhere.</p>
+  <button class="btn primary" onclick="document.getElementById('ros').showModal()">Load roster</button>
+</div>
+<div class="tiles" id="tiles"></div>
+
+<div class="card">
+  <h2>Achievement level distribution</h2>
+  <div class="dist" id="dist" role="img" aria-label="Agencies by achievement level"></div>
+  <div class="legend" id="legend"></div>
+</div>
+
+<div class="grid2">
+  <div class="card close">
+    <h2>Closest to their next level</h2>
+    <ul id="closest"></ul>
+  </div>
+  <div class="card close">
+    <h2>2026 final standing</h2>
+    <ul id="lastFolio"></ul>
+  </div>
+</div>
+
+<div class="card">
+  <h2>All agencies</h2>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search agent or agency #">
+    <select id="fBand"><option value="">All PIF bands</option></select>
+    <select id="fLvl"><option value="">All levels</option></select>
+    <span class="note">Click a row to enter that agency's YTD results for the selected month.</span>
+  </div>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr>
+      <th data-k="name">Agency owner</th>
+      <th data-k="agency">Agency #</th>
+      <th data-k="band">PIF band</th>
+      <th data-k="pct" class="num">% of points</th>
+      <th data-k="pts" class="num">Points</th>
+      <th data-k="lvl">Level</th>
+      <th data-k="gap" class="num">To next level</th>
+      <th>KPI progress <span class="muted">(A&amp;H · Spec · Bus · Life · LR · Staff)</span></th>
+      <th data-k="lastPct" class="num">2026 final</th>
+    </tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2 id="ytdTitle"></h2>
+    <table id="ytd"></table>
+    <h2 style="margin-top:18px">2027 annual targets — all PIF bands</h2>
+    <div style="max-height:320px;overflow:auto"><table id="targets"></table></div>
+  </div>
+  <div class="card note">
+    <h2>How scoring works (2027 Prime Agency Program Guidelines)</h2>
+    <ul>
+      <li><b>10 points, 6 KPIs:</b> Auto &amp; Home NB 4 · Specialty &amp; Umbrella NB 1 · Business Insurance NB 1 · Life &amp; FFS NB 1 · Prior Month Loss Ratio Score 1 · Licensed &amp; Appointed Staff 2.</li>
+      <li><b>Partial credit:</b> points = point value × (YTD result ÷ YTD target), capped at full points.</li>
+      <li><b>YTD targets:</b> annual new-business targets are straight-lined over 12 months and rounded up (e.g. 0–999 Auto &amp; Home: 20 in Jan, 40 in Feb…).</li>
+      <li><b>Loss Ratio Score:</b> prior month's score on a sliding scale — 105% or higher = 0, 100% = 0.5, 95% or lower = 1 point.</li>
+      <li><b>L&amp;A Staff:</b> count at the end of the reporting month vs. target (fractional shared staff counts).</li>
+      <li><b>New agencies:</b> Loss Ratio KPI doesn't apply until 13 months after full-time appointment, so they're scored out of 9. Agencies that had 9 possible points in 2026 start with it turned off — turn it on in their entry form once they reach 13 months.</li>
+      <li><b>Levels:</b> Prime 70%+ · ★★★★★ 55% · ★★★★ 40% · ★★★ 25% · ★★ 10% · ★ below 10%.</li>
+      <li>Official results post on the portal by the end of the following month. Use eFolio / the Loss Ratio Score tracker to enter interim numbers; the official scorecard wins if they differ.</li>
+      <li><b>Privacy:</b> this page contains no agency data. Your roster and results are saved only in this browser. Export a CSV to back them up or move them to another device.</li>
+    </ul>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <div class="sub" id="dlgSub"></div>
+  <div class="form" id="dlgForm"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="sub" id="dlgScore"></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="dlgCancel">Cancel</button><button class="btn primary" id="dlgSave">Save</button></div>
+  </div>
+</dialog>
+
+<dialog id="ros">
+  <h2>Load agency roster (CSV)</h2>
+  <p class="note">Columns: <code>agency,upn,name,tenure,band,last_pct,last_possible</code>. Band must match a 2027 PIF band, e.g. <code>0–999</code> or <code>1,000–1,999</code> (quote bands that contain commas). <code>last_pct</code> / <code>last_possible</code> are last year's final % and possible points (9 for agencies under 13 months). Loading a roster replaces the current one; entered results are kept.</p>
+  <input type="file" id="rosFile" accept=".csv,text/csv" style="margin-bottom:8px">
+  <textarea id="rosText" placeholder="…or paste CSV here"></textarea>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" id="rosCancel">Cancel</button><button class="btn primary" id="rosGo">Load</button></div>
+</dialog>
+
+<dialog id="imp">
+  <h2>Import results (CSV)</h2>
+  <p class="note">Columns: <code>agency,auto_home,specialty,business,life,loss_ratio,staff</code> — one row per agency, YTD figures for the month selected at the top. Loss ratio as a percent (e.g. 97). Agencies not listed keep their current numbers.</p>
+  <input type="file" id="impFile" accept=".csv,text/csv" style="margin-bottom:8px">
+  <textarea id="impText" placeholder="…or paste CSV here"></textarea>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
+</dialog>
+</div>
+
+<script>
+/* ===== 2027 Prime Agency Program rules (Guidelines 326584, 12/26) ===== */
+const KPIS = [
+  {k:'auto_home', label:'Auto & Home NB (YTD)', short:'A&H', pts:4, nb:true},
+  {k:'specialty', label:'Specialty & Umbrella NB (YTD)', short:'Spec', pts:1, nb:true},
+  {k:'business',  label:'Business Insurance NB (YTD)', short:'Bus', pts:1, nb:true},
+  {k:'life',      label:'Life & FFS NB (YTD)', short:'Life', pts:1, nb:true},
+  {k:'loss_ratio',label:'Prior Month Loss Ratio Score (%)', short:'LR', pts:1},
+  {k:'staff',     label:'Licensed & Appointed Staff', short:'Staff', pts:2},
+];
+const BANDS = [ // band, A&H, Spec, Bus, Life, Staff  (LR target always 95%)
+ ['0–999',240,80,24,24,3],['1,000–1,999',360,120,33,33,4],['2,000–2,999',480,160,42,42,5],
+ ['3,000–3,999',600,200,51,51,6],['4,000–4,999',720,240,60,60,7],['5,000–5,999',840,280,69,69,7],
+ ['6,000–6,999',960,320,78,78,8],['7,000–7,999',1080,360,87,87,8],['8,000–8,999',1200,400,96,96,9],
+ ['9,000–9,999',1320,440,105,105,9],['10,000–10,999',1440,480,114,114,10],['11,000–11,999',1560,520,123,123,10],
+ ['12,000–12,999',1680,560,132,132,10],['13,000–13,999',1800,600,141,141,10],['14,000–14,999',1920,640,150,150,10],
+ ['15,000–15,999',2040,680,159,159,10],['16,000–16,999',2160,720,168,168,10],['17,000–17,999',2280,760,177,177,10],
+ ['18,000–18,999',2400,800,186,186,10],['19,000–19,999',2520,840,195,195,10],['20,000–24,999',2880,960,204,204,10],
+ ['25,000–29,999',3480,1160,213,213,10],['30,000 or more',4080,1360,222,222,10],
+];
+const ANNUAL = Object.fromEntries(BANDS.map(b=>[b[0],{auto_home:b[1],specialty:b[2],business:b[3],life:b[4],loss_ratio:95,staff:b[5]}]));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// YTD target: NB annual target straight-lined over 12 months, rounded UP; LR 95%; staff = annual count.
+function ytdTargets(band,m){ const a=ANNUAL[band]; const t={...a};
+  for(const k of KPIS) if(k.nb) t[k.k]=Math.ceil(a[k.k]*m/12); return t; }
+// Points per KPI
+function kpiFrac(k,actual,target){
+  if(k.k==='loss_ratio'){ if(actual===''||actual==null||isNaN(actual)) return 0; return Math.max(0,Math.min(1,(105-actual)/10)); } // 105%→0, 95%→1
+  return Math.max(0,Math.min(1,(+actual||0)/target));
+}
+const LEVELS = [
+  {id:'p', name:'Prime', min:70, css:'--lvl-p'},
+  {id:'5', name:'★★★★★', min:55, css:'--lvl-5'},
+  {id:'4', name:'★★★★', min:40, css:'--lvl-4'},
+  {id:'3', name:'★★★', min:25, css:'--lvl-3'},
+  {id:'2', name:'★★', min:10, css:'--lvl-2'},
+  {id:'1', name:'★', min:0, css:'--lvl-1'},
+];
+
+/* ===== Roster: loaded by the user from a CSV, kept only in this browser ===== */
+let ROSTER = [];
+
+/* ===== Saved state (this browser) ===== */
+const STORE='prime-tracker-2027-v1';
+let state = JSON.parse(localStorage.getItem(STORE)||'null') || {month:1, results:{}, lrApplies:{}, updated:null, roster:[]};
+state.roster ??= [];
+function applyRoster(){
+  ROSTER = state.roster;
+  // Default: Loss Ratio KPI not yet applied to agencies with 9 possible points last year (under 13 months' tenure).
+  ROSTER.forEach(a=>{ if(!(a.agency in state.lrApplies)) state.lrApplies[a.agency] = a.lastPossible!==9; });
+}
+applyRoster();
+function parseCSV(text){
+  const out=[]; for(const line of text.trim().split(/\r?\n/)){ const cells=[]; let cur='',q=false;
+    for(const ch of line){ if(ch==='"'){q=!q;} else if(ch===','&&!q){cells.push(cur.trim());cur='';} else cur+=ch; }
+    cells.push(cur.trim()); out.push(cells); } return out;
+}
+function loadRoster(text){
+  const [head,...body]=parseCSV(text); const h=head.map(x=>x.toLowerCase());
+  const g=(c,k)=>c[h.indexOf(k)]??'';
+  const fixBand=b=>b.replace(/\s*[-–]\s*/,'–');
+  const roster=body.filter(c=>g(c,'agency')).map(c=>({agency:g(c,'agency'),upn:g(c,'upn'),name:g(c,'name'),tenure:+g(c,'tenure')||0,
+    band:fixBand(g(c,'band')),lastPct:+g(c,'last_pct')||0,lastPossible:+g(c,'last_possible')||10}));
+  const bad=roster.filter(r=>!ANNUAL[r.band]); if(bad.length) throw new Error('Unknown PIF band for: '+bad.map(r=>r.name+' ("'+r.band+'")').join(', '));
+  state.roster=roster; applyRoster(); save(); return roster.length;
+}
+const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
+const blank=()=>({auto_home:0,specialty:0,business:0,life:0,loss_ratio:'',staff:0});
+const resFor=(m,ag)=> (state.results[m]||{})[ag] || blank();
+
+function levelFor(pct){ return LEVELS.find(l=>pct>=l.min-1e-9); }
+function score(a,m=state.month,r=resFor(m,a.agency)){
+  const t=ytdTargets(a.band,m), lr=state.lrApplies[a.agency];
+  let pts=0,possible=0; const per={};
+  for(const k of KPIS){
+    if(k.k==='loss_ratio'&&!lr){ per[k.k]=null; continue; }
+    possible+=k.pts; const f=kpiFrac(k,r[k.k],t[k.k]); per[k.k]=f; pts+=f*k.pts;
+  }
+  const pct=possible?pts/possible*100:0, lvl=levelFor(pct), i=LEVELS.indexOf(lvl), next=i>0?LEVELS[i-1]:null;
+  return {pts,possible,pct,lvl,next,gap:next?(next.min-pct)/100*possible:0,per,r,t};
+}
+const rows=()=>ROSTER.map(a=>({...a,...score(a)}));
+
+/* ===== Rendering ===== */
+const $=s=>document.querySelector(s);
+const fmt=(n,d=2)=>(+n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const lvlChip=l=>`<span class="lvl"><span class="sw" style="background:var(${l.css})"></span>${l.name}</span>`;
+let sortK='pct', sortDir=-1;
+
+function render(){
+  const m=state.month, all=rows(), mName=MONTHS[m-1]+' 2027';
+  $('#asof').textContent = state.updated || 'no results entered yet (all at zero)';
+  $('#monthLbl').textContent = mName;
+
+  const prime=all.filter(r=>r.lvl.id==='p').length;
+  const avg=all.length?all.reduce((s,r)=>s+r.pct,0)/all.length:0;
+  $('#empty').style.display=all.length?'none':'block';
+  const fiveUp=all.filter(r=>['p','5'].includes(r.lvl.id)).length;
+  $('#tiles').innerHTML=[
+    ['Agencies tracked', all.length, [...new Set(ROSTER.map(r=>r.band))].map(b=>b+': '+ROSTER.filter(r=>r.band===b).length).join(' · ')||'Load a roster to begin'],
+    ['At Prime · '+mName, prime, `2026 final: ${ROSTER.filter(r=>r.lastPct>=70).length}`],
+    ['★★★★★ or better', fiveUp, `2026 final: ${ROSTER.filter(r=>r.lastPct>=55).length}`],
+    ['District avg % of points', fmt(avg,1)+'%', `2026 final: ${ROSTER.length?fmt(ROSTER.reduce((s,r)=>s+r.lastPct,0)/ROSTER.length,1):'—'}%`],
+  ].map(([k,v,n])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+
+  const counts=LEVELS.map(l=>({l,n:all.filter(r=>r.lvl.id===l.id).length}));
+  $('#dist').innerHTML=counts.filter(c=>c.n).map(c=>`<div data-tip="${c.l.name}: ${c.n} agenc${c.n===1?'y':'ies'}" style="flex:${c.n};background:var(${c.l.css})"></div>`).join('');
+  $('#legend').innerHTML=counts.map(c=>`<span>${lvlChip(c.l)} <b>${c.n}</b></span>`).join('');
+
+  const close=all.filter(r=>r.next).sort((a,b)=>a.gap-b.gap||b.lastPct-a.lastPct).slice(0,8);
+  $('#closest').innerHTML=close.map(r=>`<li><span>${r.name} <span class="muted">${r.lvl.name}</span></span><span>${fmt(r.gap)} pts to ${r.next.name}</span></li>`).join('');
+
+  $('#lastFolio').innerHTML=LEVELS.map(l=>{
+    const n=ROSTER.filter(r=>levelFor(r.lastPct).id===l.id).length;
+    return n?`<li><span>${lvlChip(l)}</span><span>${n} agenc${n===1?'y':'ies'}</span></li>`:'';
+  }).join('')+(ROSTER.length?(t=>`<li><span class="muted">Top finisher</span><span>${t.name} · ${fmt(t.lastPct)}%</span></li>`)([...ROSTER].sort((a,b)=>b.lastPct-a.lastPct)[0]):'');
+
+  const q=$('#q').value.toLowerCase(), fb=$('#fBand').value, fl=$('#fLvl').value;
+  const rank=id=>LEVELS.findIndex(l=>l.id===id);
+  let list=all.filter(r=>(!q||r.name.toLowerCase().includes(q)||r.agency.toLowerCase().includes(q))&&(!fb||r.band===fb)&&(!fl||r.lvl.id===fl));
+  list.sort((a,b)=>{ let x=a[sortK],y=b[sortK];
+    if(sortK==='lvl'){x=-rank(a.lvl.id);y=-rank(b.lvl.id);}
+    if(typeof x==='string') return x.localeCompare(y)*sortDir;
+    return ((x-y)*sortDir)||(b.lastPct-a.lastPct); });
+  $('#tbody').innerHTML=list.map(r=>{
+    const bars=KPIS.map(k=>{ const f=r.per[k.k];
+      if(f===null) return `<div class="kbar na" data-tip="${k.label}: not counted yet (under 13 months' tenure)"></div>`;
+      const act = k.k==='loss_ratio' ? (r.r[k.k]===''?'not entered':r.r[k.k]+'%') : fmt(+r.r[k.k]||0,k.k==='staff'?1:0)+' of '+r.t[k.k];
+      return `<div class="kbar" data-tip="${k.label}: ${act}${k.k==='loss_ratio'?' (target 95%)':''} · ${fmt(f*k.pts)} / ${k.pts} pts"><i style="width:${f*100}%"></i></div>`;
+    }).join('');
+    const lastL=levelFor(r.lastPct);
+    return `<tr class="row" data-a="${r.agency}">
+      <td>${r.name}</td><td class="muted">${r.agency}</td><td>${r.band}</td>
+      <td class="num">${fmt(r.pct)}%</td><td class="num">${fmt(r.pts)} <span class="muted">/ ${r.possible}</span></td>
+      <td>${lvlChip(r.lvl)}</td>
+      <td class="num">${r.next?fmt(r.gap)+' → '+r.next.name:'<span class="muted">Top level</span>'}</td>
+      <td><div class="kpis">${bars}</div></td>
+      <td class="num"><span class="muted">${lastL.name}</span> ${fmt(r.lastPct)}%</td></tr>`;
+  }).join('');
+  renderTargets();
+}
+
+function renderTargets(){
+  const m=state.month, dist=[...new Set(ROSTER.map(r=>r.band))];
+  $('#ytdTitle').textContent=`YTD targets for ${MONTHS[m-1]} 2027 — this district's bands`;
+  $('#ytd').innerHTML=`<thead><tr><th>PIF band</th>${KPIS.map(k=>`<th class="num">${k.short}</th>`).join('')}</tr></thead><tbody>`+
+    dist.map(b=>{const t=ytdTargets(b,m);return `<tr><td>${b}</td>${KPIS.map(k=>`<td class="num">${t[k.k]}${k.k==='loss_ratio'?'%':''}</td>`).join('')}</tr>`;}).join('')+
+    `<tr><td><b>Point value</b></td>${KPIS.map(k=>`<td class="num"><b>${k.pts}</b></td>`).join('')}</tr></tbody>`;
+  $('#targets').innerHTML=`<thead><tr><th>PIF band</th>${KPIS.map(k=>`<th class="num">${k.short}</th>`).join('')}</tr></thead><tbody>`+
+    BANDS.map(b=>`<tr${dist.includes(b[0])?' style="font-weight:600"':''}><td>${b[0]}</td>${KPIS.map(k=>`<td class="num">${ANNUAL[b[0]][k.k]}${k.k==='loss_ratio'?'%':''}</td>`).join('')}</tr>`).join('')+`</tbody>`;
+}
+
+/* controls */
+MONTHS.forEach((n,i)=>$('#month').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
+$('#month').value=state.month;
+$('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();});
+function fillBands(){ $('#fBand').innerHTML='<option value="">All PIF bands</option>'+[...new Set(ROSTER.map(r=>r.band))].map(b=>`<option>${b}</option>`).join(''); }
+fillBands();
+LEVELS.forEach(l=>$('#fLvl').insertAdjacentHTML('beforeend',`<option value="${l.id}">${l.name}</option>`));
+['#q','#fBand','#fLvl'].forEach(s=>$(s).addEventListener('input',render));
+document.querySelectorAll('th[data-k]').forEach(th=>th.addEventListener('click',()=>{
+  const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k; sortDir=(['name','agency','band'].includes(k)?1:-1);} render(); }));
+
+const tip=$('#tip');
+document.addEventListener('mousemove',e=>{ const el=e.target.closest('[data-tip]');
+  if(!el){tip.style.display='none';return;}
+  tip.textContent=el.dataset.tip; tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+14,innerWidth-290)+'px'; tip.style.top=(e.clientY+14)+'px'; });
+
+/* edit dialog */
+let editing=null;
+const stamp=()=>{state.updated=new Date().toLocaleString();};
+function readForm(){ const o={}; for(const k of KPIS){ const v=document.getElementById('in_'+k.k).value; o[k.k]= k.k==='loss_ratio' ? (v===''?'':+v) : (+v||0);} return o; }
+function liveScore(){
+  const a=ROSTER.find(r=>r.agency===editing), keep=state.lrApplies[editing];
+  state.lrApplies[editing]=$('#lrApplies').checked;
+  const s=score(a,state.month,readForm()); state.lrApplies[editing]=keep;
+  document.getElementById('in_loss_ratio').disabled=!$('#lrApplies').checked;
+  $('#dlgScore').innerHTML=`${fmt(s.pts)} / ${s.possible} pts · ${fmt(s.pct)}% · ${s.lvl.name}`;
+}
+$('#tbody').addEventListener('click',e=>{
+  const tr=e.target.closest('tr.row'); if(!tr) return;
+  editing=tr.dataset.a; const a=ROSTER.find(r=>r.agency===editing), m=state.month, t=ytdTargets(a.band,m), r=resFor(m,editing);
+  $('#dlgTitle').textContent=a.name;
+  $('#dlgSub').textContent=`${MONTHS[m-1]} 2027 YTD · Agency ${a.agency} · UPN ${a.upn} · PIF band ${a.band}`;
+  $('#dlgForm').innerHTML=`<div class="h">KPI</div><div class="h">YTD actual</div><div class="h">YTD target</div>`+KPIS.map(k=>
+    `<label for="in_${k.k}">${k.label} <span class="muted">(${k.pts} pt${k.pts>1?'s':''})</span></label>
+     <input type="number" min="0" step="any" id="in_${k.k}" value="${r[k.k]}" ${k.k==='loss_ratio'?'placeholder="e.g. 97"':''}>
+     <div class="muted">${t[k.k]}${k.k==='loss_ratio'?'% or lower':''}</div>`).join('')+
+    `<label style="grid-column:1/-1;font-size:12px"><input type="checkbox" id="lrApplies" ${state.lrApplies[editing]?'checked':''}> Loss Ratio KPI applies (agency has 13+ months since full-time appointment)</label>`;
+  $('#dlgForm').oninput=liveScore; liveScore(); $('#dlg').showModal();
+});
+$('#dlgCancel').onclick=()=>$('#dlg').close();
+$('#dlgSave').onclick=()=>{ const m=state.month; (state.results[m]??={})[editing]=readForm();
+  state.lrApplies[editing]=$('#lrApplies').checked; stamp(); save(); $('#dlg').close(); render(); };
+
+/* CSV */
+$('#btnExport').onclick=()=>{
+  const head='month,agency,name,band,'+KPIS.map(k=>k.k).join(',')+',points,possible,pct,level';
+  const lines=rows().map(r=>[MONTHS[state.month-1],r.agency,`"${r.name}"`,`"${r.band}"`,...KPIS.map(k=>r.r[k.k]),fmt(r.pts),r.possible,fmt(r.pct),r.lvl.name].join(','));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([[head,...lines].join('\n')],{type:'text/csv'}));
+  a.download=`prime-results-${MONTHS[state.month-1]}-2027.csv`; a.click(); };
+$('#btnImport').onclick=()=>$('#imp').showModal();
+$('#impCancel').onclick=()=>$('#imp').close();
+$('#impGo').onclick=()=>{
+  const lines=$('#impText').value.trim().split(/\r?\n/); if(lines.length<2) return;
+  const head=lines.shift().split(',').map(s=>s.trim().toLowerCase()); let n=0, m=state.month;
+  for(const line of lines){ const c=line.split(','); const o=Object.fromEntries(head.map((h,i)=>[h,(c[i]||'').trim()]));
+    if(!ROSTER.find(r=>r.agency===o.agency)) continue;
+    const rec=blank(); for(const k of KPIS) rec[k.k]= k.k==='loss_ratio' ? (o[k.k]===''||o[k.k]==null?'':+o[k.k]) : (+o[k.k]||0);
+    (state.results[m]??={})[o.agency]=rec; n++; }
+  stamp(); save(); $('#imp').close(); render(); alert(`Imported ${n} agenc${n===1?'y':'ies'} into ${MONTHS[m-1]} 2027.`); };
+$('#btnRoster').onclick=()=>$('#ros').showModal();
+$('#rosCancel').onclick=()=>$('#ros').close();
+const readFileInto=(inp,ta)=>$(inp).addEventListener('change',e=>{const f=e.target.files[0]; if(f) f.text().then(t=>$(ta).value=t);});
+readFileInto('#rosFile','#rosText'); readFileInto('#impFile','#impText');
+$('#rosGo').onclick=()=>{ try{ const n=loadRoster($('#rosText').value); fillBands(); $('#ros').close(); render(); alert(`Loaded ${n} agencies.`);}catch(err){alert(err.message);} };
+$('#btnReset').onclick=()=>{ if(confirm('Clear ALL entered results for every month? (The roster stays loaded.)')){ state.results={}; state.updated=null; save(); render(); } };
+
+render();
+</script>
+</body>
+</html>
