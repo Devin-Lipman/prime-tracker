@@ -583,6 +583,19 @@ function applyDaily(rows){
       const rec=((state.results[m]??={})[a.agency]??=blank()); for(const k of NB_KEYS) rec[k]=c[k]; }
   }
 }
+/* Used by the scheduled Power BI pull: takes "YYYYMMDD,agency,k,count;..." (k = a/s/b/l) and upserts it into prime_daily.
+   With fromDay/toDay, that window is cleared first, so a count Power BI later lowers is corrected too. */
+window.primeImportDaily = async function(enc, fromDay, toDay){
+  const K={a:'auto_home',s:'specialty',b:'business',l:'life'}, known=new Set(state.roster.map(r=>r.agency)), iso=d=>`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
+  const rows=enc.split(';').filter(Boolean).map(x=>{const [d,agency,k,c]=x.split(','); return {day:iso(d),agency,kpi:K[k],count:+c};});
+  const unknown=[...new Set(rows.filter(r=>!known.has(r.agency)).map(r=>r.agency))];
+  const keep=rows.filter(r=>known.has(r.agency));
+  if(fromDay&&toDay){ // zero out the window first so a count that dropped in Power BI is reflected
+    await DB.must(sb.from('prime_daily').delete().gte('day',fromDay).lte('day',toDay)); }
+  for(let i=0;i<keep.length;i+=500) await DB.must(sb.from('prime_daily').upsert(keep.slice(i,i+500).map(r=>({...r,pulled_at:new Date().toISOString()}))));
+  await pull();
+  return {saved:keep.length, unknownAgencies:unknown, through:state.autoThrough};
+};
 function showGate(msg){ signedIn=false; $('#gate').style.display=''; $('#home').style.display='none'; $('#scView').style.display='none'; $('#gateMsg').textContent=msg||''; }
 async function enter(session){
   const email=session.user.email; $('#who').textContent=email;
