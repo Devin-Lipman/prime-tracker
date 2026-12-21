@@ -564,19 +564,28 @@ async function pull(){
   applyRoster(); fillBands(); fillAgents(); render(); route();
 }
 /* New business pulled from the Power BI Daily page: daily counts per agency and KPI, summed into each month's YTD.
-   When the ledger has data, it replaces the typed-in new-business numbers; loss ratio and staff stay manual. */
+   When the ledger has data, it replaces the typed-in new-business numbers; loss ratio and staff stay manual.
+   Auto & Home, Specialty and BI count by Farmers folio month (the 2027 folio year runs 12/18/2026 to 12/17/2027,
+   close dates from the official 2027 folio calendar). Life counts by calendar month (Jan 1 to Dec 31, 2027). */
 const YEAR=2027, NB_KEYS=['auto_home','specialty','business','life'];
+const FOLIO_START='2026-12-18', FOLIO_CLOSE=['2027-01-20','2027-02-17','2027-03-18','2027-04-19','2027-05-19','2027-06-18',
+  '2027-07-19','2027-08-19','2027-09-20','2027-10-19','2027-11-17','2027-12-17'];
+function monthOf(day,kpi){ // 1-12, or 0 when the day is outside the 2027 program year for that KPI
+  if(kpi==='life') return day.slice(0,4)===String(YEAR) ? +day.slice(5,7) : 0;
+  if(day<FOLIO_START) return 0; const i=FOLIO_CLOSE.findIndex(c=>day<=c); return i<0?0:i+1;
+}
 async function pullDaily(){
   const out=[]; for(let from=0;;from+=1000){
-    const page=await DB.must(sb.from('prime_daily').select('day,agency,kpi,count').gte('day',`${YEAR}-01-01`).lte('day',`${YEAR}-12-31`).order('day').range(from,from+999));
+    const page=await DB.must(sb.from('prime_daily').select('day,agency,kpi,count').gte('day',FOLIO_START).lte('day',`${YEAR}-12-31`).order('day').range(from,from+999));
     out.push(...page); if(page.length<1000) return out; }
 }
 function applyDaily(rows){
   state.autoThrough=null; if(!rows.length) return;
   const byMonth={}; // month -> agency -> kpi -> count in that month
-  for(const r of rows){ const cell=((byMonth[+r.day.slice(5,7)]??={})[r.agency]??={}); cell[r.kpi]=(cell[r.kpi]||0)+r.count;
-    if(!state.autoThrough||r.day>state.autoThrough) state.autoThrough=r.day; }
-  const lastMonth=+state.autoThrough.slice(5,7), run={};
+  for(const r of rows){ const m=monthOf(r.day,r.kpi); if(!m) continue;
+    const cell=((byMonth[m]??={})[r.agency]??={}); cell[r.kpi]=(cell[r.kpi]||0)+r.count; }
+  state.autoThrough=rows.reduce((a,r)=>r.day>a?r.day:a, rows[0].day);
+  const lastMonth=Math.max(1, ...NB_KEYS.map(k=>monthOf(state.autoThrough,k))), run={};
   for(let m=1;m<=lastMonth;m++){
     for(const a of state.roster){ const c=(run[a.agency]??=Object.fromEntries(NB_KEYS.map(k=>[k,0])));
       for(const k of NB_KEYS) c[k]+=((byMonth[m]||{})[a.agency]||{})[k]||0;
