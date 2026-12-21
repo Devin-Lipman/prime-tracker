@@ -272,6 +272,7 @@ const BANDS = [ // band, A&H, Spec, Bus, Life, Staff  (LR target always 95%)
 ];
 const ANNUAL = Object.fromEntries(BANDS.map(b=>[b[0],{auto_home:b[1],specialty:b[2],business:b[3],life:b[4],loss_ratio:95,staff:b[5]}]));
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const FOLIO_RANGE=['12/18–1/20','1/21–2/17','2/18–3/18','3/19–4/19','4/20–5/19','5/20–6/18','6/19–7/19','7/20–8/19','8/20–9/20','9/21–10/19','10/20–11/17','11/18–12/17'];
 // YTD target: NB annual target straight-lined over 12 months, rounded UP; LR 95%; staff = annual count.
 function ytdTargets(band,m){ const a=ANNUAL[band]; const t={...a};
   for(const k of KPIS) if(k.nb) t[k.k]=Math.ceil(a[k.k]*m/12); return t; }
@@ -294,7 +295,14 @@ let ROSTER = [];
 
 /* ===== Saved state (this browser) ===== */
 const STORE='prime-tracker-2027-v1';
-let state = {month:+localStorage.getItem(STORE+'-month')||1, results:{}, lrApplies:{}, updated:null, roster:[]};
+// Opens on the current folio month (2027 folio months close 1/20, 2/17, 3/18, 4/19, 5/19, 6/18, 7/19, 8/19, 9/20, 10/19, 11/17, 12/17).
+// A month picked by hand is kept only for this browser tab, so the page never opens on a stale month.
+function currentFolioMonth(){
+  const d=new Date(), t=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const close=['2027-01-20','2027-02-17','2027-03-18','2027-04-19','2027-05-19','2027-06-18','2027-07-19','2027-08-19','2027-09-20','2027-10-19','2027-11-17','2027-12-17'];
+  const i=close.findIndex(c=>t<=c); return i<0?12:i+1;
+}
+let state = {month:+sessionStorage.getItem(STORE+'-month')||currentFolioMonth(), results:{}, lrApplies:{}, updated:null, roster:[]};
 state.roster ??= [];
 function applyRoster(){
   ROSTER = state.roster;
@@ -316,7 +324,7 @@ function loadRoster(text){
   const bad=roster.filter(r=>!ANNUAL[r.band]); if(bad.length) throw new Error('Unknown PIF band for: '+bad.map(r=>r.name+' ("'+r.band+'")').join(', '));
   return roster;
 }
-const save=()=>localStorage.setItem(STORE+'-month',state.month); // only the chosen month stays in the browser; data lives in Supabase
+const save=()=>sessionStorage.setItem(STORE+'-month',state.month); // only the chosen month stays in the browser; data lives in Supabase
 const blank=()=>({auto_home:0,specialty:0,business:0,life:0,loss_ratio:'',staff:0});
 const resFor=(m,ag)=> (state.results[m]||{})[ag] || blank();
 
@@ -403,7 +411,7 @@ function renderTargets(){
 }
 
 /* controls */
-MONTHS.forEach((n,i)=>$('#month').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
+MONTHS.forEach((n,i)=>$('#month').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027 (folio ${FOLIO_RANGE[i]})</option>`));
 $('#month').value=state.month;
 $('#month').addEventListener('input',e=>{state.month=+e.target.value;save();render();route();});
 function fillBands(){ $('#fBand').innerHTML='<option value="">All PIF bands</option>'+[...new Set(ROSTER.map(r=>r.band))].map(b=>`<option>${b}</option>`).join(''); }
@@ -524,7 +532,7 @@ function route(){
   if(show) window.scrollTo(0,0);
 }
 function fillAgents(){ $('#scAgent').innerHTML=[...ROSTER].sort((x,y)=>x.name.localeCompare(y.name)).map(a=>`<option value="${a.agency}">${a.name}</option>`).join(''); }
-MONTHS.forEach((n,i)=>$('#scMonth').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027</option>`));
+MONTHS.forEach((n,i)=>$('#scMonth').insertAdjacentHTML('beforeend',`<option value="${i+1}">${n} 2027 (folio ${FOLIO_RANGE[i]})</option>`));
 fillAgents();
 $('#scAgent').addEventListener('input',e=>location.hash='agent='+encodeURIComponent(e.target.value));
 $('#scMonth').addEventListener('input',e=>{state.month=+e.target.value; $('#month').value=state.month; save(); render(); route();});
